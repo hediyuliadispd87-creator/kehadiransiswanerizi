@@ -263,6 +263,42 @@
 
   .muted{color:var(--ink-soft); font-size:12px;}
 
+  /* ===== Dropdown checklist siswa (multi-pilih) ===== */
+  .checkdrop{position:relative;}
+  .checkdrop-btn{
+    width:100%; text-align:left; font-family:'IBM Plex Sans',sans-serif; font-size:15px; color:var(--ink);
+    border:1.5px solid var(--rule); background:var(--paper); border-radius:8px; padding:11px 12px;
+    display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;
+  }
+  .checkdrop-btn:focus{border-color:var(--ink-soft); outline:none;}
+  .checkdrop-btn .cd-label{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;}
+  .checkdrop-btn .cd-label.placeholder{color:var(--ink-faint);}
+  .checkdrop-arrow{color:var(--ink-soft); font-size:11px; transition:transform .15s; flex-shrink:0;}
+  .checkdrop.open .checkdrop-arrow{transform:rotate(180deg);}
+  .checkdrop-panel{
+    display:none; flex-direction:column; position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:40;
+    background:#fff; border:1.5px solid var(--rule); border-radius:10px; box-shadow:var(--shadow);
+    padding:8px; max-height:280px;
+  }
+  .checkdrop.open .checkdrop-panel{display:flex;}
+  .checkdrop-search{
+    border:1.5px solid var(--rule); border-radius:7px; padding:8px 10px; font-size:13.5px; margin-bottom:6px;
+    font-family:'IBM Plex Sans',sans-serif; outline:none; width:100%; flex-shrink:0;
+  }
+  .checkdrop-search:focus{border-color:var(--ink-soft);}
+  .checkdrop-list{overflow-y:auto;}
+  .checkdrop-item{
+    display:flex; align-items:center; gap:9px; padding:9px 6px; border-radius:7px; cursor:pointer;
+  }
+  .checkdrop-item:hover{background:var(--paper);}
+  .checkdrop-item input[type=checkbox]{width:17px; height:17px; flex-shrink:0; accent-color:var(--brass);}
+  .checkdrop-item .cd-name{font-size:13.5px; font-weight:500; flex:1; min-width:0;}
+  .checkdrop-item .cd-no{font-size:11px; color:var(--ink-faint); font-family:'IBM Plex Mono',monospace; flex-shrink:0;}
+  .checkdrop-empty{padding:14px; text-align:center; color:var(--ink-soft); font-size:12.5px;}
+  .checkdrop-footer{display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:6px; margin-top:4px; border-top:1px solid var(--rule); flex-shrink:0;}
+  .checkdrop-footer .cd-clear{background:none; border:none; color:var(--alpa); font-size:12px; font-weight:600; cursor:pointer; padding:4px 2px; font-family:'IBM Plex Sans',sans-serif;}
+  .checkdrop-footer .cd-done{background:var(--ink); color:#fff; border:none; border-radius:7px; padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer; font-family:'IBM Plex Sans',sans-serif;}
+
   /* ===== Bottom nav ===== */
   nav.tabbar{
     position:fixed; left:0; right:0; bottom:0; z-index:90;
@@ -463,8 +499,21 @@
       <div id="waliForm" style="display:none; margin-top:12px;">
         <div class="stack">
           <div class="field">
-            <label>Siswa</label>
-            <select id="kasusSiswa"></select>
+            <label>Siswa <span class="muted" style="text-transform:none; font-weight:400;">(bisa pilih lebih dari satu untuk kasus yang sama)</span></label>
+            <div class="checkdrop" id="kasusSiswaDropdown">
+              <button type="button" class="checkdrop-btn" id="kasusSiswaBtn">
+                <span class="cd-label placeholder" id="kasusSiswaBtnLabel">Pilih siswa...</span>
+                <span class="checkdrop-arrow">▾</span>
+              </button>
+              <div class="checkdrop-panel" id="kasusSiswaPanel">
+                <input type="text" id="kasusSiswaSearch" class="checkdrop-search" placeholder="Cari nama siswa...">
+                <div class="checkdrop-list" id="kasusSiswaList"></div>
+                <div class="checkdrop-footer">
+                  <button type="button" class="cd-clear" id="kasusSiswaClear">Bersihkan pilihan</button>
+                  <button type="button" class="cd-done" id="kasusSiswaDone">Selesai</button>
+                </div>
+              </div>
+            </div>
             <div id="siswaPoinInfo" style="margin-top:4px;"></div>
           </div>
           <div class="field"><label>Tanggal</label><input type="date" id="kasusTanggal"></div>
@@ -532,10 +581,10 @@
   <section class="panel" id="panel-kepsek">
     <div class="card">
       <h2><span class="num">01</span>Rekap Kehadiran</h2>
-      <div class="field"><label>Rentang Waktu</label>
+      <div class="field"><label>Rentang Tanggal</label>
         <div class="btn-row">
-          <input type="date" id="kepsekRekapStart">
-          <input type="date" id="kepsekRekapEnd">
+          <input type="date" id="kepsekTanggalStart">
+          <input type="date" id="kepsekTanggalEnd">
         </div>
       </div>
       <div id="kepsekRekapWrap" style="margin-top:12px;"></div>
@@ -570,7 +619,7 @@
   <div class="loading-card">
     <div class="loading-logo"><img id="loadingLogoImg" src="" alt="Logo sekolah"></div>
     <div class="loading-body">
-      <p class="loading-title">SMP Negeri 1 Cikalongkulon</p>
+      <p class="loading-title"> SMP Negeri 1 Cikalongkulon</p>
       <p class="loading-subtitle" id="loadingMsg">Mengambil data dari Google Sheets...</p>
       <div class="loading-bar-track"><div class="loading-bar-fill" id="loadingBarFill"></div></div>
       <div class="loading-pct" id="loadingPct">0%</div>
@@ -619,11 +668,79 @@ let kehadiranCache = {};         // key: `${kelas}|${tanggal}`           -> arra
 let kehadiranRangeCache = {};    // key: `${kelas}|${start}|${end}`      -> array records
 let kasusCache = {};             // key: kelas (atau 'all')              -> array kasus
 let currentGuruRecord = {};
+let selectedKasusSiswaNos = new Set(); // no siswa yang dicentang di dropdown checklist "Wali Kelas"
 const ALPA_THRESHOLD = 3;
 const STATUS_LABEL = {PerluTindakan:'Perlu Tindakan', DalamProses:'Dalam Proses', Selesai:'Selesai'};
 const KATEGORI_LABEL = {Ringan:'Ringan', Sedang:'Sedang', Berat:'Berat', SangatBerat:'Sangat Berat', Prestasi:'Prestasi', Netral:'Non-Pelanggaran'};
 const POIN_AWAL = 100;
 const todayISO = () => new Date().toISOString().slice(0,10);
+
+/* ======================= CACHE PERMANEN (localStorage) =======================
+   Selain cache di memori (variabel di atas, yang hilang setiap kali halaman
+   ditutup/di-refresh), data juga disalin ke localStorage supaya saat
+   aplikasi dibuka lagi TIDAK perlu mengunduh ulang dari Google Sheets dari
+   nol. Alur "stale-while-revalidate":
+     1. Saat init(), cache dari localStorage (jika ada) langsung dipakai
+        untuk menampilkan data SEKETIKA (tanpa menunggu jaringan).
+     2. Di belakang layar, aplikasi tetap mengambil data terbaru dari
+        Google Sheets dan memperbarui tampilan + localStorage begitu selesai.
+     3. Setiap kali ada perubahan data (tambah/hapus/edit), cache lokal ikut
+        diperbarui supaya tetap sinkron dengan apa yang ada di memori.
+   Ini membuat aplikasi terasa jauh lebih cepat dibuka kembali, sekaligus
+   tetap menampilkan data terbaru begitu jaringan tersedia. ================ */
+const LS_PREFIX = 'bkKehadiran_v1_';
+const LS_KEYS = {
+  siswaList: LS_PREFIX + 'siswaList',
+  actionSummary: LS_PREFIX + 'actionSummary',
+  kehadiranCache: LS_PREFIX + 'kehadiranCache',
+  kehadiranRangeCache: LS_PREFIX + 'kehadiranRangeCache',
+  kasusCache: LS_PREFIX + 'kasusCache',
+  savedAt: LS_PREFIX + 'savedAt'
+};
+// Cache dianggap "segar" selama 10 menit. Setelah itu data lama tetap
+// ditampilkan (supaya tidak ada layar kosong), tapi aplikasi otomatis
+// menyegarkan diri di belakang layar.
+const CACHE_FRESH_MS = 10 * 60 * 1000;
+let lastCacheSavedAt = 0;
+
+function persistCache(){
+  try{
+    localStorage.setItem(LS_KEYS.siswaList, JSON.stringify(siswaList));
+    localStorage.setItem(LS_KEYS.actionSummary, JSON.stringify(actionSummary));
+    localStorage.setItem(LS_KEYS.kehadiranCache, JSON.stringify(kehadiranCache));
+    localStorage.setItem(LS_KEYS.kehadiranRangeCache, JSON.stringify(kehadiranRangeCache));
+    localStorage.setItem(LS_KEYS.kasusCache, JSON.stringify(kasusCache));
+    lastCacheSavedAt = Date.now();
+    localStorage.setItem(LS_KEYS.savedAt, String(lastCacheSavedAt));
+  }catch(e){
+    // localStorage bisa gagal (mode private/incognito, kuota penuh, dll) —
+    // aplikasi tetap jalan normal, hanya saja tanpa cache permanen.
+    console.warn('Gagal menyimpan cache lokal:', e);
+  }
+}
+
+// Membaca cache lokal ke variabel di memori. Mengembalikan info { ada, umurMs }.
+function restoreCacheFromStorage(){
+  try{
+    const rawSiswa = localStorage.getItem(LS_KEYS.siswaList);
+    if(!rawSiswa) return { ada:false };
+    siswaList = JSON.parse(rawSiswa) || [];
+    actionSummary = JSON.parse(localStorage.getItem(LS_KEYS.actionSummary) || 'null') || { list:[], count:0 };
+    kehadiranCache = JSON.parse(localStorage.getItem(LS_KEYS.kehadiranCache) || 'null') || {};
+    kehadiranRangeCache = JSON.parse(localStorage.getItem(LS_KEYS.kehadiranRangeCache) || 'null') || {};
+    kasusCache = JSON.parse(localStorage.getItem(LS_KEYS.kasusCache) || 'null') || {};
+    lastCacheSavedAt = parseInt(localStorage.getItem(LS_KEYS.savedAt) || '0', 10) || 0;
+    return { ada:true, umurMs: lastCacheSavedAt ? (Date.now() - lastCacheSavedAt) : Infinity };
+  }catch(e){
+    console.warn('Gagal membaca cache lokal, mulai dari kosong:', e);
+    return { ada:false };
+  }
+}
+
+function clearPersistedCache(){
+  try{ Object.values(LS_KEYS).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+  lastCacheSavedAt = 0;
+}
 
 /* ======================= API (GET kini pakai action + params) ======================= */
 function isConfigured(){
@@ -673,6 +790,7 @@ async function apiPost(action, payload){
 async function loadSiswa(force){
   if(siswaList.length && !force) return siswaList;
   siswaList = await apiGet('getSiswa') || [];
+  persistCache();
   return siswaList;
 }
 
@@ -680,6 +798,7 @@ async function loadActionSummary(force){
   if(actionSummary.loaded && !force) return actionSummary;
   const data = await apiGet('getActionSummary');
   actionSummary = { list: data.list || [], count: data.count || (data.list||[]).length, loaded: true };
+  persistCache();
   return actionSummary;
 }
 
@@ -689,6 +808,7 @@ async function loadKehadiranByDate(tanggal, kelas){
   if(kehadiranCache[key]) return kehadiranCache[key];
   const data = await apiGet('getKehadiran', { tanggal, kelas });
   kehadiranCache[key] = data || [];
+  persistCache();
   return kehadiranCache[key];
 }
 
@@ -698,6 +818,7 @@ async function loadKehadiranRange(kelas, start, end){
   if(kehadiranRangeCache[key]) return kehadiranRangeCache[key];
   const data = await apiGet('getKehadiranRange', { kelas, start, end });
   kehadiranRangeCache[key] = data || [];
+  persistCache();
   return kehadiranRangeCache[key];
 }
 
@@ -706,12 +827,14 @@ async function loadKasus(kelas, force){
   if(kasusCache[kelas] && !force) return kasusCache[kelas];
   const data = await apiGet('getKasus', { kelas });
   kasusCache[kelas] = data || [];
+  persistCache();
   return kasusCache[kelas];
 }
 
 function invalidateAfterMutation({ siswa, kehadiran, kasus, actionSum } = {}){
   if(kehadiran){ kehadiranCache = {}; kehadiranRangeCache = {}; }
   if(kasus){ kasusCache = {}; }
+  if(kehadiran || kasus) persistCache();
   const jobs = [];
   if(siswa) jobs.push(loadSiswa(true));
   if(actionSum !== false) jobs.push(loadActionSummary(true).then(renderHeaderStats));
@@ -799,6 +922,7 @@ document.getElementById('syncBtn').addEventListener('click', async ()=>{
   setSync('busy', 'Sinkron...');
   try{
     await Promise.all([loadSiswa(true), loadActionSummary(true)]);
+    persistCache();
     setSync('', 'Tersinkron');
     await rerenderActiveTab();
   }catch(err){
@@ -915,6 +1039,7 @@ function renderDataSiswaList(){
       try{
         await apiPost('deleteSiswa', {no, kelas});
         siswaList = siswaList.filter(s=>!(String(s.no)===no && s.kelas===kelas));
+        persistCache();
         renderDataSiswaList();
         invalidateAfterMutation({ actionSum: true });
         toast('Siswa dihapus');
@@ -936,6 +1061,7 @@ document.getElementById('btnAddManual').addEventListener('click', async ()=>{
     await apiPost('addSiswa', {no, nama, kelas});
     siswaList = siswaList.filter(s=>!(String(s.no)===no && s.kelas===kelas));
     siswaList.push({no, nama, kelas, poin: POIN_AWAL});
+    persistCache();
     document.getElementById('manNo').value=''; document.getElementById('manNama').value=''; document.getElementById('manKelas').value='';
     renderKelasFilterOptions(); renderDataSiswaList(); renderGuruKelasOptions(); renderWaliKelasOptions();
     invalidateAfterMutation({ actionSum: true });
@@ -951,6 +1077,7 @@ document.getElementById('btnResetAll').addEventListener('click', async ()=>{
     await apiPost('resetAll', {});
     siswaList = []; kehadiranCache = {}; kehadiranRangeCache = {}; kasusCache = {};
     actionSummary = { list: [], count: 0, loaded: true };
+    clearPersistedCache();
     refreshHeaderScaffolding(); renderDataSiswaList();
     toast('Semua data telah dihapus');
   }catch(err){ toast('Gagal menghapus: '+err.message, true); }
@@ -1005,8 +1132,6 @@ function handleImportFile(file){
 }
 
 /* ======================= TAB GURU PIKET ======================= */
-function studentKey(student){ return `${student.kelas}::${student.no}`; }
-
 function renderGuruKelasOptions(){
   const sel = document.getElementById('guruKelas');
   const reportSel = document.getElementById('guruRekapKelas');
@@ -1250,6 +1375,7 @@ document.getElementById('btnSimpanKehadiran').addEventListener('click', async ()
        selalu mengambil data terbaru dari server. */
     kehadiranCache = {};
     kehadiranRangeCache = {};
+    persistCache();
     await renderGuruRekap();
     invalidateAfterMutation({ actionSum: true }); // badge "perlu tindakan" bisa berubah karena Alpa
     toast(`Kehadiran ${kelas === 'all' ? 'semua kelas' : kelas} - ${fmtTanggal(tanggal)} tersimpan`);
@@ -1274,14 +1400,107 @@ function syncPoinFromJenis(){
 }
 document.getElementById('kasusJenis').addEventListener('change', syncPoinFromJenis);
 
+/* ---- Dropdown checklist siswa (multi-pilih) untuk form kasus ---- */
+function getSelectedSiswaNos(){
+  return [...selectedKasusSiswaNos];
+}
+
+function updateKasusSiswaBtnLabel(){
+  const kelas = document.getElementById('waliKelas').value;
+  const labelEl = document.getElementById('kasusSiswaBtnLabel');
+  const n = selectedKasusSiswaNos.size;
+  if(n === 0){
+    labelEl.textContent = 'Pilih siswa...';
+    labelEl.classList.add('placeholder');
+    return;
+  }
+  labelEl.classList.remove('placeholder');
+  if(n === 1){
+    const no = [...selectedKasusSiswaNos][0];
+    const s = siswaList.find(x=>x.kelas===kelas && String(x.no)===String(no));
+    labelEl.textContent = s ? s.nama : '1 siswa dipilih';
+  }else{
+    labelEl.textContent = `${n} siswa dipilih`;
+  }
+}
+
+function renderKasusSiswaList(students, filterText){
+  const listEl = document.getElementById('kasusSiswaList');
+  const q = (filterText || '').trim().toLowerCase();
+  const filtered = q ? students.filter(s=> s.nama.toLowerCase().includes(q)) : students;
+  if(filtered.length === 0){
+    listEl.innerHTML = '<div class="checkdrop-empty">Tidak ada siswa ditemukan</div>';
+    return;
+  }
+  listEl.innerHTML = filtered.map(s=>`
+    <label class="checkdrop-item">
+      <input type="checkbox" value="${escapeHtml(s.no)}" ${selectedKasusSiswaNos.has(String(s.no)) ? 'checked' : ''}>
+      <span class="cd-name">${escapeHtml(s.nama)}</span>
+      <span class="cd-no">No.${escapeHtml(s.no)}</span>
+    </label>
+  `).join('');
+  listEl.querySelectorAll('input[type=checkbox]').forEach(cb=>{
+    cb.addEventListener('change', ()=>{
+      if(cb.checked) selectedKasusSiswaNos.add(cb.value); else selectedKasusSiswaNos.delete(cb.value);
+      updateKasusSiswaBtnLabel();
+      renderSiswaPoinInfo();
+    });
+  });
+}
+
+function resetKasusSiswaDropdown(){
+  const kelas = document.getElementById('waliKelas').value;
+  selectedKasusSiswaNos = new Set();
+  document.getElementById('kasusSiswaSearch').value = '';
+  renderKasusSiswaList(studentsInKelas(kelas), '');
+  updateKasusSiswaBtnLabel();
+  document.getElementById('kasusSiswaDropdown').classList.remove('open');
+}
+
+document.getElementById('kasusSiswaBtn').addEventListener('click', (e)=>{
+  e.stopPropagation();
+  const kelas = document.getElementById('waliKelas').value;
+  if(!kelas){ toast('Pilih kelas wali terlebih dahulu', true); return; }
+  document.getElementById('kasusSiswaDropdown').classList.toggle('open');
+});
+document.getElementById('kasusSiswaSearch').addEventListener('click', (e)=> e.stopPropagation());
+document.getElementById('kasusSiswaSearch').addEventListener('input', (e)=>{
+  const kelas = document.getElementById('waliKelas').value;
+  renderKasusSiswaList(studentsInKelas(kelas), e.target.value);
+});
+document.getElementById('kasusSiswaClear').addEventListener('click', (e)=>{
+  e.stopPropagation();
+  selectedKasusSiswaNos = new Set();
+  const kelas = document.getElementById('waliKelas').value;
+  renderKasusSiswaList(studentsInKelas(kelas), document.getElementById('kasusSiswaSearch').value);
+  updateKasusSiswaBtnLabel();
+  renderSiswaPoinInfo();
+});
+document.getElementById('kasusSiswaDone').addEventListener('click', (e)=>{
+  e.stopPropagation();
+  document.getElementById('kasusSiswaDropdown').classList.remove('open');
+});
+document.addEventListener('click', (e)=>{
+  const dd = document.getElementById('kasusSiswaDropdown');
+  if(dd && dd.classList.contains('open') && !dd.contains(e.target)){
+    dd.classList.remove('open');
+  }
+});
+
 function renderSiswaPoinInfo(){
   const kelas = document.getElementById('waliKelas').value;
-  const no = document.getElementById('kasusSiswa').value;
+  const nos = getSelectedSiswaNos();
   const info = document.getElementById('siswaPoinInfo');
-  if(!kelas || !no){ info.innerHTML=''; return; }
-  info.innerHTML = `Poin saat ini: ${poinBadgeHtml(no, kelas)}`;
+  if(!kelas || nos.length===0){ info.innerHTML=''; return; }
+  if(nos.length===1){
+    info.innerHTML = `Poin saat ini: ${poinBadgeHtml(nos[0], kelas)}`;
+  }else{
+    info.innerHTML = `<div class="muted" style="margin-bottom:4px;">${nos.length} siswa dipilih:</div>` + nos.map(no=>{
+      const s = siswaList.find(x=>x.kelas===kelas && String(x.no)===String(no));
+      return `<div style="display:flex; align-items:center; gap:6px; margin-bottom:3px;"><span style="font-size:12.5px;">${escapeHtml(s?s.nama:no)}</span>${poinBadgeHtml(no, kelas)}</div>`;
+    }).join('');
+  }
 }
-document.getElementById('kasusSiswa').addEventListener('change', renderSiswaPoinInfo);
 
 async function renderWaliPanel(){
   const kelas = document.getElementById('waliKelas').value;
@@ -1291,9 +1510,7 @@ async function renderWaliPanel(){
   if(!kelas){ form.style.display='none'; kartuCard.style.display='none'; listCard.style.display='none'; return; }
   form.style.display='block'; kartuCard.style.display='block'; listCard.style.display='block';
 
-  const students = studentsInKelas(kelas);
-  const siswaSel = document.getElementById('kasusSiswa');
-  siswaSel.innerHTML = students.map(s=>`<option value="${escapeHtml(s.no)}">${escapeHtml(s.nama)} (No.${escapeHtml(s.no)})</option>`).join('') || '<option value="">Belum ada siswa</option>';
+  resetKasusSiswaDropdown();
   syncPoinFromJenis();
   renderSiswaPoinInfo();
 
@@ -1313,7 +1530,7 @@ async function renderWaliPanel(){
 
 document.getElementById('btnSimpanKasus').addEventListener('click', async ()=>{
   const kelas = document.getElementById('waliKelas').value;
-  const no = document.getElementById('kasusSiswa').value;
+  const nos = getSelectedSiswaNos();
   const tanggal = document.getElementById('kasusTanggal').value;
   const jenisOpt = document.getElementById('kasusJenis').selectedOptions[0];
   const jenis = jenisOpt ? jenisOpt.value : '';
@@ -1322,20 +1539,24 @@ document.getElementById('btnSimpanKasus').addEventListener('click', async ()=>{
   const status = document.getElementById('kasusStatus').value;
   const deskripsi = document.getElementById('kasusDeskripsi').value.trim();
   const tindakan = document.getElementById('kasusTindakan').value.trim();
-  if(!kelas || !no || !tanggal || !deskripsi){ toast('Lengkapi siswa, tanggal, dan deskripsi', true); return; }
-  const siswa = siswaList.find(s=>s.kelas===kelas && String(s.no)===no);
-  const item = {no, nama: siswa?siswa.nama:'', kelas, tanggal, jenis, kategori, poin, deskripsi, tindakan, status};
-  showLoading('Menyimpan catatan...');
+  if(!kelas || nos.length===0 || !tanggal || !deskripsi){ toast('Lengkapi siswa (pilih min. 1), tanggal, dan deskripsi', true); return; }
+  showLoading(nos.length>1 ? `Menyimpan catatan untuk ${nos.length} siswa...` : 'Menyimpan catatan...');
   try{
-    const result = await apiPost('addKasus', item);
-    const newItem = { id: result.id, dibuat: result.dibuat, histori: result.histori || [], ...item };
-    if(kasusCache[kelas]) kasusCache[kelas].unshift(newItem); // update cache lokal, tanpa fetch ulang
+    for(const no of nos){
+      const siswa = siswaList.find(s=>s.kelas===kelas && String(s.no)===String(no));
+      const item = {no, nama: siswa?siswa.nama:'', kelas, tanggal, jenis, kategori, poin, deskripsi, tindakan, status};
+      const result = await apiPost('addKasus', item);
+      const newItem = { id: result.id, dibuat: result.dibuat, histori: result.histori || [], ...item };
+      if(kasusCache[kelas]) kasusCache[kelas].unshift(newItem); // update cache lokal, tanpa fetch ulang
+    }
+    persistCache();
     document.getElementById('kasusDeskripsi').value=''; document.getElementById('kasusTindakan').value='';
-    renderWaliList(kelas, kasusCache[kelas] || [newItem]);
+    resetKasusSiswaDropdown();
+    renderWaliList(kelas, kasusCache[kelas] || []);
     await invalidateAfterMutation({ siswa: true, actionSum: true }); // poin & badge berubah
     if(document.getElementById('waliKelas').value === kelas) renderWaliKartu(kelas);
     renderSiswaPoinInfo();
-    toast('Catatan kasus tersimpan');
+    toast(nos.length>1 ? `Catatan kasus tersimpan untuk ${nos.length} siswa` : 'Catatan kasus tersimpan');
   }catch(err){ toast('Gagal menyimpan: '+err.message, true); }
   finally{ hideLoading(); }
 });
@@ -1427,6 +1648,7 @@ function attachCaseCardHandlers(wrap, kelas){
         const list = kasusCache[kelas] || [];
         const item = list.find(k=>k.id===id);
         if(item) item.histori = result.histori;
+        persistCache();
         renderWaliList(kelas, list);
         toast('Tindak lanjut ditambahkan');
       }catch(err){ toast('Gagal menyimpan: '+err.message, true); }
@@ -1442,6 +1664,7 @@ function attachCaseCardHandlers(wrap, kelas){
         const list = kasusCache[kelas] || [];
         const item = list.find(k=>k.id===id);
         if(item){ item.status = sel.value; item.histori = result.histori; }
+        persistCache();
         renderWaliList(kelas, list);
         await invalidateAfterMutation({ actionSum: true });
         renderWaliKartu(kelas);
@@ -1458,6 +1681,7 @@ function attachCaseCardHandlers(wrap, kelas){
       try{
         await apiPost('deleteKasus', {id});
         kasusCache[kelas] = (kasusCache[kelas] || []).filter(k=>k.id!==id);
+        persistCache();
         renderWaliList(kelas, kasusCache[kelas]);
         await invalidateAfterMutation({ siswa: true, actionSum: true });
         renderWaliKartu(kelas);
@@ -1469,10 +1693,10 @@ function attachCaseCardHandlers(wrap, kelas){
 }
 
 /* ======================= TAB KEPSEK / KESISWAAN ======================= */
-document.getElementById('kepsekRekapStart').value = defaultRekapStart();
-document.getElementById('kepsekRekapEnd').value = todayISO();
-document.getElementById('kepsekRekapStart').addEventListener('change', renderKepsekRekap);
-document.getElementById('kepsekRekapEnd').addEventListener('change', renderKepsekRekap);
+document.getElementById('kepsekTanggalStart').value = todayISO();
+document.getElementById('kepsekTanggalEnd').value = todayISO();
+document.getElementById('kepsekTanggalStart').addEventListener('change', renderKepsekRekap);
+document.getElementById('kepsekTanggalEnd').addEventListener('change', renderKepsekRekap);
 
 async function renderKepsekAll(){
   await Promise.all([renderKepsekRekap(), (async()=>{ if(!actionSummary.loaded) await loadActionSummary(); renderKepsekKartu(); })()]);
@@ -1480,30 +1704,35 @@ async function renderKepsekAll(){
 }
 
 async function renderKepsekRekap(){
-  const start = document.getElementById('kepsekRekapStart').value;
-  const end = document.getElementById('kepsekRekapEnd').value;
+  const start = document.getElementById('kepsekTanggalStart').value;
+  const end = document.getElementById('kepsekTanggalEnd').value;
   const wrap = document.getElementById('kepsekRekapWrap');
   const kelasList = uniqueKelas();
   if(kelasList.length===0){ wrap.innerHTML = `<div class="empty-state"><span class="ico">📊</span>Belum ada data kelas.</div>`; return; }
-  if(!start || !end){ wrap.innerHTML = '<div class="empty-state"><span class="ico">📅</span>Isi rentang tanggal terlebih dahulu.</div>'; return; }
-  if(new Date(start+'T00:00:00') > new Date(end+'T00:00:00')){ wrap.innerHTML = '<div class="empty-state"><span class="ico">⚠️</span>Rentang tanggal tidak valid.</div>'; return; }
+  if(!start || !end){ wrap.innerHTML = `<div class="empty-state"><span class="ico">📅</span>Isi rentang tanggal terlebih dahulu.</div>`; return; }
+  if(new Date(start+'T00:00:00') > new Date(end+'T00:00:00')){ wrap.innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Rentang tanggal tidak valid.</div>`; return; }
 
-  wrap.innerHTML = `<div class="empty-state"><span class="ico">⏳</span>Memuat rekap periode ini...</div>`;
+  const isSingleDay = start === end;
+  wrap.innerHTML = `<div class="empty-state"><span class="ico">⏳</span>Memuat rekap...</div>`;
   let allRecords;
-  try{ allRecords = await loadKehadiranRange('all', start, end); } // 1 fetch untuk semua kelas pada rentang ini
+  try{
+    allRecords = isSingleDay
+      ? await loadKehadiranByDate(start, 'all')         // 1 fetch untuk semua kelas pada tanggal ini
+      : await loadKehadiranRange('all', start, end);    // 1 fetch untuk semua kelas pada rentang ini
+  }
   catch(err){ wrap.innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`; return; }
 
-  const header = `<p class="muted" style="margin:0 0 10px;">Periode ${fmtTanggal(start)} &ndash; ${fmtTanggal(end)}</p>`;
-  wrap.innerHTML = header + kelasList.map(kelas=>{
+  const periodeLabel = isSingleDay ? fmtTanggal(start) : `${fmtTanggal(start)} &ndash; ${fmtTanggal(end)}`;
+
+  wrap.innerHTML = kelasList.map(kelas=>{
     const totalSiswa = studentsInKelas(kelas).length;
     const recs = allRecords.filter(r=>r.kelas===kelas);
     const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0};
     recs.forEach(r=>{ if(counts[r.status]!==undefined) counts[r.status]++; });
-    const totalEntri = recs.length;
-    const pct = totalEntri>0 ? Math.round((counts.Hadir/totalEntri)*100) : 0;
+    const pct = recs.length>0 ? Math.round((counts.Hadir/recs.length)*100) : 0;
     return `<div class="rekap-card">
-      <div class="rk-top"><span class="kelas-pill">${escapeHtml(kelas)}</span><span class="muted">${totalSiswa} siswa</span></div>
-      ${recs.length===0 ? '<div class="muted">Belum ada data pada periode ini</div>' : `
+      <div class="rk-top"><span class="kelas-pill">${escapeHtml(kelas)}</span><span class="muted">${totalSiswa} siswa &middot; ${periodeLabel}</span></div>
+      ${recs.length===0 ? '<div class="muted">Belum diisi untuk periode ini</div>' : `
         <div class="rekap-counts">
           <span style="color:var(--hadir)">Hadir<b>${counts.Hadir}</b></span>
           <span style="color:var(--sakit)">Sakit<b>${counts.Sakit}</b></span>
@@ -1511,7 +1740,7 @@ async function renderKepsekRekap(){
           <span style="color:var(--alpa)">Alpa<b>${counts.Alpa}</b></span>
         </div>
         <div class="rekap-bar"><div style="width:${pct}%;"></div></div>
-        <div class="muted" style="margin-top:4px;">${pct}% hadir dari ${totalEntri} entri</div>
+        <div class="muted" style="margin-top:4px;">${pct}% hadir dari total entri</div>
       `}
     </div>`;
   }).join('');
@@ -1566,7 +1795,16 @@ function renderHeaderStats(){
   if(n>0){ flag.style.display='flex'; flag.textContent = n>99?'99+':n; } else { flag.style.display='none'; }
 }
 
-/* ======================= INIT — hanya menarik data RINGAN di awal ======================= */
+/* ======================= INIT — cache lokal dulu, baru sinkron ke server =======================
+   Alur baru:
+   1. Coba baca cache dari localStorage. Jika ada, langsung tampilkan (TIDAK
+      menunggu jaringan sama sekali) — aplikasi terasa instan saat dibuka
+      lagi walau koneksi lambat.
+   2. Di belakang layar, tetap ambil data terbaru (siswa + ringkasan aksi)
+      dari Google Sheets untuk memastikan data selalu mutakhir, lalu perbarui
+      tampilan + cache lokal begitu selesai.
+   3. Jika TIDAK ada cache tersimpan (pertama kali dibuka di perangkat ini),
+      tampilkan overlay loading seperti biasa sambil menunggu data awal. */
 async function init(){
   if(!isConfigured()){
     document.getElementById('configBanner').style.display = 'block';
@@ -1574,21 +1812,49 @@ async function init(){
     return;
   }
   document.getElementById('configBanner').style.display = 'none';
-  showLoading('Memuat daftar siswa...');
-  setSync('busy', 'Sinkron...');
-  try{
-    // Hanya 2 request ringan: daftar siswa (dengan poin) + ringkasan aksi.
-    // Kehadiran & histori kasus BELUM diambil sampai tab terkait dibuka.
-    await Promise.all([loadSiswa(true), loadActionSummary(true)]);
-    setSync('', 'Tersinkron');
+
+  const cacheInfo = restoreCacheFromStorage();
+
+  if(cacheInfo.ada){
+    // Tampilkan langsung dari cache — tanpa overlay loading, tanpa menunggu jaringan.
     refreshHeaderScaffolding();
-    renderDataSiswaList(); // tab aktif default = Data Siswa
+    renderDataSiswaList();
+    const menitLalu = isFinite(cacheInfo.umurMs) ? Math.max(0, Math.round(cacheInfo.umurMs/60000)) : null;
+    setSync('busy', menitLalu === null ? 'Dari cache' : (menitLalu < 1 ? 'Dari cache' : `Cache ${menitLalu}m lalu`));
+
+    // Segarkan di belakang layar tanpa mengunci layar.
+    refreshFromServerInBackground();
+  }else{
+    // Tidak ada cache sama sekali (pertama kali dibuka) — tampilkan overlay seperti biasa.
+    showLoading('Memuat daftar siswa...');
+    setSync('busy', 'Sinkron...');
+    try{
+      await Promise.all([loadSiswa(true), loadActionSummary(true)]);
+      persistCache();
+      setSync('', 'Tersinkron');
+      refreshHeaderScaffolding();
+      renderDataSiswaList();
+    }catch(err){
+      console.error(err);
+      setSync('err', 'Gagal sinkron');
+      toast('Gagal memuat data: ' + err.message, true);
+    }finally{
+      hideLoading();
+    }
+  }
+}
+
+async function refreshFromServerInBackground(){
+  try{
+    await Promise.all([loadSiswa(true), loadActionSummary(true)]);
+    persistCache();
+    setSync('', 'Tersinkron');
+    await rerenderActiveTab();
   }catch(err){
-    console.error(err);
-    setSync('err', 'Gagal sinkron');
-    toast('Gagal memuat data: ' + err.message, true);
-  }finally{
-    hideLoading();
+    // Gagal menyegarkan bukan masalah besar — data cache lama tetap tampil
+    // dan bisa dipakai. Cukup tandai status sinkron sebagai gagal.
+    console.warn('Gagal menyegarkan dari server, tetap memakai cache lokal:', err);
+    setSync('err', 'Gagal sinkron (pakai cache)');
   }
 }
 init();
