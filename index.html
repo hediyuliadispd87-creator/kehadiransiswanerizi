@@ -604,6 +604,24 @@
       </div>
       <div id="poinRankWrap"></div>
     </div>
+
+    <div class="card">
+      <h2><span class="num">04</span>Peringkat Jumlah Alpa</h2>
+      <p class="hint">Siswa diurutkan dari jumlah Alpa terbanyak, berdasarkan rentang tanggal pada Rekap Kehadiran di atas.</p>
+      <div id="kepsekAlpaRankWrap"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">05</span>Peringkat Jumlah Sakit</h2>
+      <p class="hint">Siswa diurutkan dari jumlah Sakit terbanyak, berdasarkan rentang tanggal pada Rekap Kehadiran di atas.</p>
+      <div id="kepsekSakitRankWrap"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">06</span>Peringkat Jumlah Izin</h2>
+      <p class="hint">Siswa diurutkan dari jumlah Izin terbanyak, berdasarkan rentang tanggal pada Rekap Kehadiran di atas.</p>
+      <div id="kepsekIzinRankWrap"></div>
+    </div>
   </section>
 
 </main>
@@ -1703,24 +1721,83 @@ async function renderKepsekAll(){
   renderPoinRankOptions(); renderPoinRank();
 }
 
+/* ---- Peringkat jumlah Alpa / Sakit / Izin (kartu 04, 05, 06) ----
+   Dihitung dari data kehadiran periode yang sama dengan "Rekap Kehadiran"
+   (kartu 01) di atas, supaya tidak perlu fetch tambahan ke server. */
+function computeStatusCountsPerSiswa(records){
+  const map = {};
+  siswaList.forEach(s=>{
+    map[`${s.kelas}::${s.no}`] = { no:s.no, nama:s.nama, kelas:s.kelas, Hadir:0, Sakit:0, Izin:0, Alpa:0 };
+  });
+  records.forEach(r=>{
+    const key = `${r.kelas}::${r.no}`;
+    if(map[key] && map[key][r.status] !== undefined) map[key][r.status]++;
+  });
+  return Object.values(map);
+}
+
+function renderStatusRankCard(wrapId, statField, records, emoji){
+  const wrap = document.getElementById(wrapId);
+  if(!wrap) return;
+  const stats = computeStatusCountsPerSiswa(records)
+    .filter(s => s[statField] > 0)
+    .sort((a,b)=> b[statField] - a[statField] || a.nama.localeCompare(b.nama,'id'));
+
+  if(stats.length===0){
+    wrap.innerHTML = `<div class="empty-state"><span class="ico">${emoji}</span>Tidak ada catatan ${statField} pada periode ini.</div>`;
+    return;
+  }
+  wrap.innerHTML = stats.map((s,i)=>`
+    <div class="poin-rank-item">
+      <div class="no" style="font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ink-faint); width:22px; flex-shrink:0;">${i+1}</div>
+      <div class="nm"><div class="name">${escapeHtml(s.nama)}</div><div class="kelas">No. ${escapeHtml(s.no)} &middot; ${escapeHtml(s.kelas)}</div></div>
+      <span class="badge ${statField}">${s[statField]}x</span>
+    </div>
+  `).join('');
+}
+
+function clearStatusRankCards(msg){
+  ['kepsekAlpaRankWrap','kepsekSakitRankWrap','kepsekIzinRankWrap'].forEach(id=>{
+    const wrap = document.getElementById(id);
+    if(wrap) wrap.innerHTML = msg;
+  });
+}
+
 async function renderKepsekRekap(){
   const start = document.getElementById('kepsekTanggalStart').value;
   const end = document.getElementById('kepsekTanggalEnd').value;
   const wrap = document.getElementById('kepsekRekapWrap');
   const kelasList = uniqueKelas();
-  if(kelasList.length===0){ wrap.innerHTML = `<div class="empty-state"><span class="ico">📊</span>Belum ada data kelas.</div>`; return; }
-  if(!start || !end){ wrap.innerHTML = `<div class="empty-state"><span class="ico">📅</span>Isi rentang tanggal terlebih dahulu.</div>`; return; }
-  if(new Date(start+'T00:00:00') > new Date(end+'T00:00:00')){ wrap.innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Rentang tanggal tidak valid.</div>`; return; }
+  if(kelasList.length===0){
+    wrap.innerHTML = `<div class="empty-state"><span class="ico">📊</span>Belum ada data kelas.</div>`;
+    clearStatusRankCards(`<div class="empty-state"><span class="ico">📊</span>Belum ada data kelas.</div>`);
+    return;
+  }
+  if(!start || !end){
+    wrap.innerHTML = `<div class="empty-state"><span class="ico">📅</span>Isi rentang tanggal terlebih dahulu.</div>`;
+    clearStatusRankCards(`<div class="empty-state"><span class="ico">📅</span>Isi rentang tanggal terlebih dahulu.</div>`);
+    return;
+  }
+  if(new Date(start+'T00:00:00') > new Date(end+'T00:00:00')){
+    wrap.innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Rentang tanggal tidak valid.</div>`;
+    clearStatusRankCards(`<div class="empty-state"><span class="ico">⚠️</span>Rentang tanggal tidak valid.</div>`);
+    return;
+  }
 
   const isSingleDay = start === end;
   wrap.innerHTML = `<div class="empty-state"><span class="ico">⏳</span>Memuat rekap...</div>`;
+  clearStatusRankCards(`<div class="empty-state"><span class="ico">⏳</span>Memuat peringkat...</div>`);
   let allRecords;
   try{
     allRecords = isSingleDay
       ? await loadKehadiranByDate(start, 'all')         // 1 fetch untuk semua kelas pada tanggal ini
       : await loadKehadiranRange('all', start, end);    // 1 fetch untuk semua kelas pada rentang ini
   }
-  catch(err){ wrap.innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`; return; }
+  catch(err){
+    wrap.innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`;
+    clearStatusRankCards(`<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`);
+    return;
+  }
 
   const periodeLabel = isSingleDay ? fmtTanggal(start) : `${fmtTanggal(start)} &ndash; ${fmtTanggal(end)}`;
 
@@ -1744,6 +1821,10 @@ async function renderKepsekRekap(){
       `}
     </div>`;
   }).join('');
+
+  renderStatusRankCard('kepsekAlpaRankWrap', 'Alpa', allRecords, '✓');
+  renderStatusRankCard('kepsekSakitRankWrap', 'Sakit', allRecords, '✓');
+  renderStatusRankCard('kepsekIzinRankWrap', 'Izin', allRecords, '✓');
 }
 
 function renderKepsekKartu(){
