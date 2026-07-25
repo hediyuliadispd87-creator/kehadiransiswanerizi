@@ -180,6 +180,8 @@
   .badge.SangatBerat{background:#3A2226; color:#F5A79A;}
   .badge.Prestasi{background:var(--hadir-bg); color:var(--hadir);}
   .badge.Netral{background:var(--sakit-bg); color:var(--sakit);}
+  .badge.Baru{background:var(--alpa-bg); color:var(--alpa);}
+  .badge.Dibaca{background:var(--hadir-bg); color:var(--hadir);}
 
   /* ===== Poin kedisiplinan ===== */
   .poin-badge{
@@ -251,6 +253,7 @@
   .case-card .meta{font-size:11px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace; margin-top:2px;}
   .case-card .desc{font-size:13px; margin-top:8px; line-height:1.5;}
   .case-card .tindakan{font-size:12px; margin-top:6px; color:var(--ink-soft); background:#fff; border-left:2px solid var(--brass); padding:6px 10px; border-radius:0 6px 6px 0;}
+  .feedback-actions{display:flex; gap:6px; margin-top:10px;}
   .case-actions{display:flex; gap:6px; margin-top:10px; align-items:center;}
   .case-actions select{width:auto; flex:1;}
 
@@ -575,6 +578,12 @@
       <h2><span class="num">03</span>Riwayat Catatan</h2>
       <div id="waliListWrap"></div>
     </div>
+
+    <div class="card" id="waliUmpanBalikCard" style="display:none;">
+      <h2><span class="num">04</span>Umpan Balik Orang Tua Siswa <span class="muted" id="waliUmpanBalikCount"></span></h2>
+      <p class="hint">Pesan yang dikirim orang tua siswa melalui Portal Orang Tua untuk kelas ini.</p>
+      <div id="waliUmpanBalikWrap"></div>
+    </div>
   </section>
 
   <!-- ===================== TAB: KEPSEK / KESISWAAN ===================== -->
@@ -677,7 +686,7 @@ document.getElementById('loadingLogoImg').src = LOGO_DATA_URI;
 /* =====================================================================
    ▼▼▼  WAJIB DIISI: tempel Web App URL hasil deploy Apps Script di sini ▼▼▼
    ===================================================================== */
-const GAS_URL = "https://script.google.com/macros/s/AKfycbxb5rQNAutpxDUyU36Pyl-mT1hzuU5ykDSJYMwgAsGbpHHAbl0yfL7TWLpxJkLLQK_1tw/exec";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbynj1TtMmqXL9pcwrlmpRtRx_s7dbFdRTC8A4GY1HsRke3sC_seJj3zbDEU9Fd1zP0c6g/exec";
 
 /* ======================= STATE (dengan CACHE) ======================= */
 let siswaList = [];              // {no, nama, kelas, poin}  — poin dihitung SERVER-SIDE
@@ -685,6 +694,7 @@ let actionSummary = { list: [], count: 0 }; // hasil precompute server untuk bad
 let kehadiranCache = {};         // key: `${kelas}|${tanggal}`           -> array records
 let kehadiranRangeCache = {};    // key: `${kelas}|${start}|${end}`      -> array records
 let kasusCache = {};             // key: kelas (atau 'all')              -> array kasus
+let umpanBalikCache = {};        // key: kelas (atau 'all')              -> array umpan balik orang tua
 let currentGuruRecord = {};
 let selectedKasusSiswaNos = new Set(); // no siswa yang dicentang di dropdown checklist "Wali Kelas"
 const ALPA_THRESHOLD = 3;
@@ -713,6 +723,7 @@ const LS_KEYS = {
   kehadiranCache: LS_PREFIX + 'kehadiranCache',
   kehadiranRangeCache: LS_PREFIX + 'kehadiranRangeCache',
   kasusCache: LS_PREFIX + 'kasusCache',
+  umpanBalikCache: LS_PREFIX + 'umpanBalikCache',
   savedAt: LS_PREFIX + 'savedAt'
 };
 // Cache dianggap "segar" selama 10 menit. Setelah itu data lama tetap
@@ -728,6 +739,7 @@ function persistCache(){
     localStorage.setItem(LS_KEYS.kehadiranCache, JSON.stringify(kehadiranCache));
     localStorage.setItem(LS_KEYS.kehadiranRangeCache, JSON.stringify(kehadiranRangeCache));
     localStorage.setItem(LS_KEYS.kasusCache, JSON.stringify(kasusCache));
+    localStorage.setItem(LS_KEYS.umpanBalikCache, JSON.stringify(umpanBalikCache));
     lastCacheSavedAt = Date.now();
     localStorage.setItem(LS_KEYS.savedAt, String(lastCacheSavedAt));
   }catch(e){
@@ -747,6 +759,7 @@ function restoreCacheFromStorage(){
     kehadiranCache = JSON.parse(localStorage.getItem(LS_KEYS.kehadiranCache) || 'null') || {};
     kehadiranRangeCache = JSON.parse(localStorage.getItem(LS_KEYS.kehadiranRangeCache) || 'null') || {};
     kasusCache = JSON.parse(localStorage.getItem(LS_KEYS.kasusCache) || 'null') || {};
+    umpanBalikCache = JSON.parse(localStorage.getItem(LS_KEYS.umpanBalikCache) || 'null') || {};
     lastCacheSavedAt = parseInt(localStorage.getItem(LS_KEYS.savedAt) || '0', 10) || 0;
     return { ada:true, umurMs: lastCacheSavedAt ? (Date.now() - lastCacheSavedAt) : Infinity };
   }catch(e){
@@ -849,6 +862,15 @@ async function loadKasus(kelas, force){
   return kasusCache[kelas];
 }
 
+// Umpan balik orang tua per kelas (atau 'all')
+async function loadUmpanBalik(kelas, force){
+  if(umpanBalikCache[kelas] && !force) return umpanBalikCache[kelas];
+  const data = await apiGet('getUmpanBalik', { kelas });
+  umpanBalikCache[kelas] = data || [];
+  persistCache();
+  return umpanBalikCache[kelas];
+}
+
 function invalidateAfterMutation({ siswa, kehadiran, kasus, actionSum } = {}){
   if(kehadiran){ kehadiranCache = {}; kehadiranRangeCache = {}; }
   if(kasus){ kasusCache = {}; }
@@ -935,7 +957,7 @@ document.getElementById('syncBtn').addEventListener('click', async ()=>{
     setSync('err', 'Belum diatur');
     return;
   }
-  kehadiranCache = {}; kehadiranRangeCache = {}; kasusCache = {};
+  kehadiranCache = {}; kehadiranRangeCache = {}; kasusCache = {}; umpanBalikCache = {};
   showLoading('Menyinkronkan ulang...');
   setSync('busy', 'Sinkron...');
   try{
@@ -1093,7 +1115,7 @@ document.getElementById('btnResetAll').addEventListener('click', async ()=>{
   showLoading('Menghapus semua data...');
   try{
     await apiPost('resetAll', {});
-    siswaList = []; kehadiranCache = {}; kehadiranRangeCache = {}; kasusCache = {};
+    siswaList = []; kehadiranCache = {}; kehadiranRangeCache = {}; kasusCache = {}; umpanBalikCache = {};
     actionSummary = { list: [], count: 0, loaded: true };
     clearPersistedCache();
     refreshHeaderScaffolding(); renderDataSiswaList();
@@ -1525,8 +1547,9 @@ async function renderWaliPanel(){
   const form = document.getElementById('waliForm');
   const kartuCard = document.getElementById('waliKartuCard');
   const listCard = document.getElementById('waliListCard');
-  if(!kelas){ form.style.display='none'; kartuCard.style.display='none'; listCard.style.display='none'; return; }
-  form.style.display='block'; kartuCard.style.display='block'; listCard.style.display='block';
+  const umpanBalikCard = document.getElementById('waliUmpanBalikCard');
+  if(!kelas){ form.style.display='none'; kartuCard.style.display='none'; listCard.style.display='none'; umpanBalikCard.style.display='none'; return; }
+  form.style.display='block'; kartuCard.style.display='block'; listCard.style.display='block'; umpanBalikCard.style.display='block';
 
   resetKasusSiswaDropdown();
   syncPoinFromJenis();
@@ -1543,6 +1566,15 @@ async function renderWaliPanel(){
     renderWaliList(kelas, kasusKelas);
   }catch(err){
     document.getElementById('waliListWrap').innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`;
+  }
+
+  // Umpan balik orang tua kelas ini
+  document.getElementById('waliUmpanBalikWrap').innerHTML = '<div class="empty-state"><span class="ico">⏳</span>Memuat umpan balik...</div>';
+  try{
+    const umpanBalikKelas = await loadUmpanBalik(kelas);
+    renderWaliUmpanBalik(kelas, umpanBalikKelas);
+  }catch(err){
+    document.getElementById('waliUmpanBalikWrap').innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -1704,6 +1736,73 @@ function attachCaseCardHandlers(wrap, kelas){
         await invalidateAfterMutation({ siswa: true, actionSum: true });
         renderWaliKartu(kelas);
         toast('Catatan dihapus');
+      }catch(err){ toast('Gagal menghapus: '+err.message, true); }
+      finally{ hideLoading(); }
+    });
+  });
+}
+
+/* ======================= UMPAN BALIK ORANG TUA (kartu 04) ======================= */
+function renderWaliUmpanBalik(kelas, list){
+  const wrap = document.getElementById('waliUmpanBalikWrap');
+  const countEl = document.getElementById('waliUmpanBalikCount');
+  const sorted = [...list].sort((a,b)=> String(b.dibuat).localeCompare(String(a.dibuat)));
+  const baruCount = sorted.filter(f=>f.status!=='Dibaca').length;
+  countEl.textContent = sorted.length ? `(${baruCount} baru / ${sorted.length} total)` : '';
+  if(sorted.length===0){
+    wrap.innerHTML = `<div class="empty-state"><span class="ico">📭</span>Belum ada umpan balik dari orang tua untuk kelas ini.</div>`;
+    return;
+  }
+  wrap.innerHTML = sorted.map(f=>`
+    <div class="case-card" data-feedback-id="${f.id}">
+      <div class="top">
+        <div>
+          <div class="who">${escapeHtml(f.nama || '(tanpa nama)')} <span class="kelas-pill">${escapeHtml(f.kelas)}</span></div>
+          <div class="meta">${fmtTimestamp(f.dibuat)}</div>
+        </div>
+        <span class="badge ${f.status==='Dibaca' ? 'Dibaca' : 'Baru'}">${f.status==='Dibaca' ? 'Sudah Dibaca' : 'Belum Dibaca'}</span>
+      </div>
+      <div class="desc">${escapeHtml(f.pesan)}</div>
+      <div class="feedback-actions">
+        ${f.status==='Dibaca'
+          ? `<button class="btn secondary sm auto" data-ub-status="${f.id}" data-ub-target="Baru">Tandai Belum Dibaca</button>`
+          : `<button class="btn brass sm auto" data-ub-status="${f.id}" data-ub-target="Dibaca">Tandai Sudah Dibaca</button>`}
+        <button class="btn danger sm auto" data-ub-del="${f.id}">Hapus</button>
+      </div>
+    </div>
+  `).join('');
+  attachUmpanBalikHandlers(wrap, kelas);
+}
+
+function attachUmpanBalikHandlers(wrap, kelas){
+  wrap.querySelectorAll('[data-ub-status]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const id = btn.dataset.ubStatus;
+      const target = btn.dataset.ubTarget;
+      showLoading('Memperbarui status...');
+      try{
+        await apiPost('updateUmpanBalikStatus', {id, status: target});
+        const list = umpanBalikCache[kelas] || [];
+        const item = list.find(f=>f.id===id);
+        if(item) item.status = target;
+        persistCache();
+        renderWaliUmpanBalik(kelas, list);
+        toast('Status pesan diperbarui');
+      }catch(err){ toast('Gagal memperbarui: '+err.message, true); }
+      finally{ hideLoading(); }
+    });
+  });
+  wrap.querySelectorAll('[data-ub-del]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      if(!confirm('Hapus pesan umpan balik ini?')) return;
+      const id = btn.dataset.ubDel;
+      showLoading('Menghapus pesan...');
+      try{
+        await apiPost('deleteUmpanBalik', {id});
+        umpanBalikCache[kelas] = (umpanBalikCache[kelas] || []).filter(f=>f.id!==id);
+        persistCache();
+        renderWaliUmpanBalik(kelas, umpanBalikCache[kelas]);
+        toast('Pesan dihapus');
       }catch(err){ toast('Gagal menghapus: '+err.message, true); }
       finally{ hideLoading(); }
     });
