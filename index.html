@@ -302,6 +302,19 @@
   .checkdrop-footer .cd-clear{background:none; border:none; color:var(--alpa); font-size:12px; font-weight:600; cursor:pointer; padding:4px 2px; font-family:'IBM Plex Sans',sans-serif;}
   .checkdrop-footer .cd-done{background:var(--ink); color:#fff; border:none; border-radius:7px; padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer; font-family:'IBM Plex Sans',sans-serif;}
 
+  /* ===== Balasan umpan balik (wali kelas -> orang tua) ===== */
+  .balasan-box{
+    margin-top:10px; background:#fff; border-left:3px solid var(--brass); border-radius:0 8px 8px 0;
+    padding:9px 10px;
+  }
+  .balasan-box .lbl{font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--brass); margin-bottom:3px;}
+  .balasan-box .txt{font-size:12.5px; line-height:1.5;}
+  .balasan-box .ts{font-size:10.5px; color:var(--ink-faint); font-family:'IBM Plex Mono',monospace; margin-top:4px;}
+  .balasan-form{
+    margin-top:10px; padding:10px; background:#fff; border:1px dashed var(--rule); border-radius:8px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+
   /* ===== Bottom nav ===== */
   nav.tabbar{
     position:fixed; left:0; right:0; bottom:0; z-index:90;
@@ -1753,7 +1766,9 @@ function renderWaliUmpanBalik(kelas, list){
     wrap.innerHTML = `<div class="empty-state"><span class="ico">📭</span>Belum ada umpan balik dari orang tua untuk kelas ini.</div>`;
     return;
   }
-  wrap.innerHTML = sorted.map(f=>`
+  wrap.innerHTML = sorted.map(f=>{
+    const hasBalasan = f.balasan && String(f.balasan).trim() !== '';
+    return `
     <div class="case-card" data-feedback-id="${f.id}">
       <div class="top">
         <div>
@@ -1763,14 +1778,33 @@ function renderWaliUmpanBalik(kelas, list){
         <span class="badge ${f.status==='Dibaca' ? 'Dibaca' : 'Baru'}">${f.status==='Dibaca' ? 'Sudah Dibaca' : 'Belum Dibaca'}</span>
       </div>
       <div class="desc">${escapeHtml(f.pesan)}</div>
+
+      ${hasBalasan ? `
+        <div class="balasan-box">
+          <div class="lbl">↩ Balasan Wali Kelas</div>
+          <div class="txt">${escapeHtml(f.balasan)}</div>
+          ${f.balasanTanggal ? `<div class="ts">${fmtTimestamp(f.balasanTanggal)}</div>` : ''}
+        </div>
+      ` : ''}
+
       <div class="feedback-actions">
         ${f.status==='Dibaca'
           ? `<button class="btn secondary sm auto" data-ub-status="${f.id}" data-ub-target="Baru">Tandai Belum Dibaca</button>`
           : `<button class="btn brass sm auto" data-ub-status="${f.id}" data-ub-target="Dibaca">Tandai Sudah Dibaca</button>`}
+        <button class="btn secondary sm auto" data-ub-toggle-balas="${f.id}">${hasBalasan ? '✎ Edit Balasan' : '↩ Balas'}</button>
         <button class="btn danger sm auto" data-ub-del="${f.id}">Hapus</button>
       </div>
+
+      <div class="balasan-form" id="ub-balas-form-${f.id}" style="display:none;">
+        <div class="field">
+          <label>Balasan untuk Orang Tua</label>
+          <textarea id="ub-balas-teks-${f.id}" placeholder="Tulis balasan Anda di sini...">${hasBalasan ? escapeHtml(f.balasan) : ''}</textarea>
+        </div>
+        <button class="btn brass sm auto" data-ub-submit-balas="${f.id}">Kirim Balasan</button>
+      </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
   attachUmpanBalikHandlers(wrap, kelas);
 }
 
@@ -1789,6 +1823,40 @@ function attachUmpanBalikHandlers(wrap, kelas){
         renderWaliUmpanBalik(kelas, list);
         toast('Status pesan diperbarui');
       }catch(err){ toast('Gagal memperbarui: '+err.message, true); }
+      finally{ hideLoading(); }
+    });
+  });
+  wrap.querySelectorAll('[data-ub-toggle-balas]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const el = document.getElementById('ub-balas-form-'+btn.dataset.ubToggleBalas);
+      el.style.display = el.style.display==='none' ? 'flex' : 'none';
+      if(el.style.display==='flex'){
+        const ta = document.getElementById('ub-balas-teks-'+btn.dataset.ubToggleBalas);
+        if(ta) ta.focus();
+      }
+    });
+  });
+  wrap.querySelectorAll('[data-ub-submit-balas]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const id = btn.dataset.ubSubmitBalas;
+      const teksEl = document.getElementById('ub-balas-teks-'+id);
+      const balasan = teksEl.value.trim();
+      if(!balasan){ toast('Isi balasan terlebih dahulu', true); return; }
+      showLoading('Mengirim balasan...');
+      try{
+        const result = await apiPost('addBalasanUmpanBalik', {id, balasan});
+        const list = umpanBalikCache[kelas] || [];
+        const item = list.find(f=>f.id===id);
+        if(item){
+          item.balasan = balasan;
+          item.balasanTanggal = result && result.balasanTanggal ? result.balasanTanggal : new Date().toISOString();
+          // Membalas otomatis menandai pesan sebagai sudah dibaca.
+          item.status = 'Dibaca';
+        }
+        persistCache();
+        renderWaliUmpanBalik(kelas, list);
+        toast('Balasan terkirim ke orang tua');
+      }catch(err){ toast('Gagal mengirim balasan: '+err.message, true); }
       finally{ hideLoading(); }
     });
   });
