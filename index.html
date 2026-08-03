@@ -683,16 +683,16 @@ document.getElementById('loadingLogoImg').src = LOGO_DATA_URI;
 /* =====================================================================
    SCRIPT PENGGANTI — LAZY LOADING + BUG-FIX VERSION
    Perbaikan utama pada rilis ini:
-   1. fetchWithTimeout() — semua panggilan ke Apps Script kini punya batas
-      waktu (15 detik). Sebelumnya jika fetch() menggantung (mis. deployment
-      Apps Script tidak public / koneksi terputus), overlay loading tidak
-      pernah tertutup sehingga SELURUH LAYAR termasuk tab menu di bagian
-      bawah menjadi tidak bisa ditekan.
+   1. fetchWithTimeout() — panggilan ke Apps Script TIDAK dibatasi waktu
+      otomatis lagi; request akan terus menunggu sampai server merespons.
+      Jika koneksi lambat/menggantung, pengguna tinggal menekan tombol
+      "Batalkan & tutup" (muncul otomatis setelah 30 detik) untuk
+      menghentikan request tersebut secara manual kapan saja.
    2. nav.tabbar diberi z-index lebih tinggi dari #loadingOverlay, dan
       overlay memakai pointer-events:none saat tidak tampil, sehingga tab
       tetap bisa ditekan walau ada masalah pada proses loading.
    3. Tombol "Batalkan & tutup" muncul otomatis jika loading berlangsung
-      lebih dari 8 detik, agar pengguna tidak pernah terjebak di overlay.
+      lebih dari 30 detik, agar pengguna tidak pernah terjebak di overlay.
    Semua ID elemen HTML TIDAK berubah, jadi HTML/CSS tidak perlu diubah.
    ===================================================================== */
 
@@ -791,19 +791,24 @@ function isConfigured(){
   return GAS_URL && GAS_URL.indexOf('https://script.google.com') === 0;
 }
 
-/* --- FIX #1: fetch dengan timeout, supaya overlay loading tidak pernah menggantung selamanya --- */
-async function fetchWithTimeout(url, options = {}, timeoutMs = 15000){
+/* --- FIX #1: fetch TANPA batas waktu otomatis. Request akan terus menunggu
+   respons dari server sampai selesai, ATAU sampai pengguna menekan tombol
+   "Batalkan & tutup" pada overlay loading. Semua AbortController yang
+   sedang aktif disimpan di sini supaya tombol batal bisa menghentikannya. --- */
+let activeAbortControllers = new Set();
+
+async function fetchWithTimeout(url, options = {}){
   const controller = new AbortController();
-  const timer = setTimeout(()=>controller.abort(), timeoutMs);
+  activeAbortControllers.add(controller);
   try{
     return await fetch(url, { ...options, signal: controller.signal });
   }catch(err){
     if(err.name === 'AbortError'){
-      throw new Error('Waktu permintaan habis (15 detik). Periksa koneksi internet, atau pastikan Web App Apps Script sudah di-deploy dengan akses "Anyone", lalu coba lagi.');
+      throw new Error('Permintaan dibatalkan oleh pengguna.');
     }
     throw err;
   }finally{
-    clearTimeout(timer);
+    activeAbortControllers.delete(controller);
   }
 }
 
@@ -932,11 +937,11 @@ function showLoading(msg){
     setLoadingPct(pct);
   }, 120); // interval dipercepat karena payload sekarang jauh lebih kecil
 
-  /* --- FIX #3: jika loading > 8 detik, tampilkan tombol "Batalkan & tutup"
+  /* --- FIX #3: jika loading > 30 detik, tampilkan tombol "Batalkan & tutup"
      supaya pengguna tidak pernah terjebak walau ada kondisi tak terduga --- */
   loadingCancelTimer = setTimeout(()=>{
     cancelBtn.classList.add('show');
-  }, 8000);
+  }, 30000);
 }
 function hideLoading(){
   clearInterval(loadingProgressTimer);
@@ -949,8 +954,10 @@ function hideLoading(){
   }, 200);
 }
 document.getElementById('loadingCancelBtn').addEventListener('click', ()=>{
+  activeAbortControllers.forEach(c => c.abort());
+  activeAbortControllers.clear();
   hideLoading();
-  toast('Proses dibatalkan. Coba tekan Sinkron lagi bila perlu.', true);
+  toast('Proses dibatalkan.', true);
 });
 
 let toastTimer;
