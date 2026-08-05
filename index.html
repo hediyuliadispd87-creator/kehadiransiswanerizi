@@ -437,8 +437,8 @@
   <!-- ===================== TAB: DATA SISWA ===================== -->
   <section class="panel active" id="panel-data">
     <div class="card">
-      <h2><span class="num">01</span>Impor dari Spreadsheet</h2>
-      <p class="hint">Unggah file .csv atau .xlsx dengan header: <b>no, nama, kelas</b>.</p>
+      <h2><span class="num">01</span>Impor dari Spreadsheet 🔒</h2>
+      <p class="hint">Unggah file .csv atau .xlsx dengan header: <b>no, nama, kelas</b>. Perlu password admin.</p>
       <div class="dropzone" id="dropzone">
         <strong>Ketuk untuk pilih file</strong>
         Format .csv / .xlsx &middot; header: no, nama, kelas
@@ -448,7 +448,8 @@
     </div>
 
     <div class="card">
-      <h2><span class="num">02</span>Tambah Manual</h2>
+      <h2><span class="num">02</span>Tambah Manual 🔒</h2>
+      <p class="hint">Perlu password admin.</p>
       <div class="stack">
         <div class="field"><label>No</label><input type="text" id="manNo" placeholder="1"></div>
         <div class="field"><label>Nama</label><input type="text" id="manNama" placeholder="Nama siswa"></div>
@@ -1117,7 +1118,26 @@ function renderDataSiswaList(){
 document.getElementById('dsSearch').addEventListener('input', renderDataSiswaList);
 document.getElementById('dsKelasFilter').addEventListener('change', renderDataSiswaList);
 
+/* ---- Password admin untuk menambah siswa (manual maupun impor file) ----
+   Melindungi supaya bukan-admin tidak bisa seenaknya menambah/mengunggah data
+   siswa. Password diminta sekali per sesi browser (tab ini), lalu tersimpan
+   sementara di sessionStorage sampai tab ditutup. Ganti nilai di bawah sesuai
+   kebutuhan. */
+const ADMIN_PASSWORD = 'ADMIN123';
+function cekAksesAdmin(){
+  if(sessionStorage.getItem('adminUnlocked') === 'yes') return true;
+  const inputPass = prompt('Masukkan password admin untuk menambah data siswa:');
+  if(inputPass === null) return false;
+  if(inputPass !== ADMIN_PASSWORD){
+    toast('Password salah. Aksi dibatalkan.', true);
+    return false;
+  }
+  sessionStorage.setItem('adminUnlocked', 'yes');
+  return true;
+}
+
 document.getElementById('btnAddManual').addEventListener('click', async ()=>{
+  if(!cekAksesAdmin()) return;
   const no = document.getElementById('manNo').value.trim();
   const nama = document.getElementById('manNama').value.trim();
   const kelas = document.getElementById('manKelas').value.trim();
@@ -1168,11 +1188,11 @@ document.getElementById('btnResetAll').addEventListener('click', async ()=>{
 /* ---- import spreadsheet ---- */
 const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('fileInput');
-dropzone.addEventListener('click', ()=>fileInput.click());
+dropzone.addEventListener('click', ()=>{ if(!cekAksesAdmin()) return; fileInput.click(); });
 dropzone.addEventListener('dragover', e=>{e.preventDefault(); dropzone.classList.add('drag');});
 dropzone.addEventListener('dragleave', ()=>dropzone.classList.remove('drag'));
-dropzone.addEventListener('drop', e=>{e.preventDefault(); dropzone.classList.remove('drag'); if(e.dataTransfer.files.length) handleImportFile(e.dataTransfer.files[0]);});
-fileInput.addEventListener('change', e=>{ if(e.target.files.length) handleImportFile(e.target.files[0]); fileInput.value=''; });
+dropzone.addEventListener('drop', e=>{e.preventDefault(); dropzone.classList.remove('drag'); if(!e.dataTransfer.files.length) return; if(!cekAksesAdmin()) return; handleImportFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change', e=>{ if(!e.target.files.length){ return; } if(!cekAksesAdmin()){ fileInput.value=''; return; } handleImportFile(e.target.files[0]); fileInput.value=''; });
 
 function handleImportFile(file){
   const statusEl = document.getElementById('importStatus');
