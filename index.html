@@ -2147,17 +2147,27 @@ document.getElementById('loadingRetryBtn').addEventListener('click', ()=>{
   attemptInitialSync();
 });
 
+const BACKGROUND_SYNC_MAX_ATTEMPTS = 3;
 async function refreshFromServerInBackground(){
-  try{
-    await Promise.all([loadSiswa(true), loadActionSummary(true)]);
-    persistCache();
-    setSync('', 'Tersinkron');
-    await rerenderActiveTab();
-  }catch(err){
-    // Gagal menyegarkan bukan masalah besar — data cache lama tetap tampil
-    // dan bisa dipakai. Cukup tandai status sinkron sebagai gagal.
-    console.warn('Gagal menyegarkan dari server, tetap memakai cache lokal:', err);
-    setSync('err', 'Gagal sinkron (pakai cache)');
+  for(let percobaan = 1; percobaan <= BACKGROUND_SYNC_MAX_ATTEMPTS; percobaan++){
+    if(percobaan > 1){
+      setSync('busy', `Sinkron ulang... (${percobaan}/${BACKGROUND_SYNC_MAX_ATTEMPTS})`);
+      await new Promise(r => setTimeout(r, 1500)); // jeda singkat sebelum mencoba lagi
+    }
+    try{
+      await Promise.all([loadSiswa(true), loadActionSummary(true)]);
+      persistCache();
+      setSync('', 'Tersinkron');
+      await rerenderActiveTab();
+      return;
+    }catch(err){
+      // Gagal menyegarkan bukan masalah besar — data cache lama tetap tampil
+      // dan bisa dipakai, jadi tidak ada overlay/popup yang mengganggu di sini.
+      console.warn(`Percobaan sinkron latar belakang ${percobaan}/${BACKGROUND_SYNC_MAX_ATTEMPTS} gagal:`, err);
+      if(percobaan === BACKGROUND_SYNC_MAX_ATTEMPTS){
+        setSync('err', 'Gagal sinkron (pakai cache)');
+      }
+    }
   }
 }
 init();
