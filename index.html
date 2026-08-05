@@ -368,12 +368,14 @@
   .loading-bar-track{width:100%; height:8px; border-radius:999px; background:var(--rule); overflow:hidden; margin-top:2px;}
   .loading-bar-fill{height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg, var(--accent) 0%, var(--brass) 100%); transition:width .25s ease-out;}
   .loading-pct{font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:700; color:var(--ink); margin-top:8px;}
+  .loading-btn-row{display:flex; gap:8px; justify-content:center;}
   .loading-cancel{
     margin-top:14px; background:none; border:1px solid var(--rule); color:var(--ink-soft);
     font-family:'IBM Plex Sans',sans-serif; font-size:11.5px; font-weight:600;
     padding:8px 14px; border-radius:20px; cursor:pointer; display:none;
   }
   .loading-cancel.show{display:inline-block;}
+  #loadingRetryBtn.show{background:var(--ink); color:var(--paper); border-color:var(--ink);}
   @keyframes spin{to{transform:rotate(360deg);}}
   @keyframes cardIn{from{opacity:0; transform:translateY(8px) scale(.97);} to{opacity:1; transform:translateY(0) scale(1);} }
   @keyframes logoGlow{
@@ -663,7 +665,10 @@
       <p class="loading-subtitle" id="loadingMsg">Mengambil data dari Google Sheets...</p>
       <div class="loading-bar-track"><div class="loading-bar-fill" id="loadingBarFill"></div></div>
       <div class="loading-pct" id="loadingPct">0%</div>
-      <button class="loading-cancel" id="loadingCancelBtn">Batalkan &amp; tutup</button>
+      <div class="loading-btn-row" id="loadingBtnRow">
+        <button class="loading-cancel" id="loadingRetryBtn">Coba Lagi</button>
+        <button class="loading-cancel" id="loadingCancelBtn">Batalkan &amp; tutup</button>
+      </div>
     </div>
   </div>
 </div>
@@ -2096,24 +2101,51 @@ async function init(){
     // Segarkan di belakang layar tanpa mengunci layar.
     refreshFromServerInBackground();
   }else{
-    // Tidak ada cache sama sekali (pertama kali dibuka) — tampilkan overlay seperti biasa.
-    showLoading('Memuat daftar siswa...');
-    setSync('busy', 'Sinkron...');
+    // Tidak ada cache sama sekali (pertama kali dibuka) — tampilkan overlay
+    // dan coba sinkron otomatis sampai 3 kali sebelum menyerah.
+    await attemptInitialSync();
+  }
+}
+
+const INITIAL_SYNC_MAX_ATTEMPTS = 3;
+async function attemptInitialSync(){
+  const retryBtn = document.getElementById('loadingRetryBtn');
+  const cancelBtn = document.getElementById('loadingCancelBtn');
+  retryBtn.classList.remove('show');
+  cancelBtn.classList.remove('show');
+  showLoading('Memuat daftar siswa...');
+  setSync('busy', 'Sinkron...');
+
+  for(let percobaan = 1; percobaan <= INITIAL_SYNC_MAX_ATTEMPTS; percobaan++){
+    if(percobaan > 1){
+      document.getElementById('loadingMsg').textContent = `Mencoba sinkron lagi... (percobaan ${percobaan}/${INITIAL_SYNC_MAX_ATTEMPTS})`;
+      await new Promise(r => setTimeout(r, 1500)); // jeda singkat sebelum mencoba lagi
+    }
     try{
       await Promise.all([loadSiswa(true), loadActionSummary(true)]);
       persistCache();
       setSync('', 'Tersinkron');
       refreshHeaderScaffolding();
       renderDataSiswaList();
-    }catch(err){
-      console.error(err);
-      setSync('err', 'Gagal sinkron');
-      toast('Gagal memuat data: ' + err.message, true);
-    }finally{
       hideLoading();
+      return;
+    }catch(err){
+      console.error(`Percobaan sinkron ${percobaan}/${INITIAL_SYNC_MAX_ATTEMPTS} gagal:`, err);
+      if(percobaan === INITIAL_SYNC_MAX_ATTEMPTS){
+        setSync('err', 'Gagal sinkron');
+        clearInterval(loadingProgressTimer);
+        clearTimeout(loadingCancelTimer);
+        document.getElementById('loadingMsg').textContent = `Gagal memuat data setelah ${INITIAL_SYNC_MAX_ATTEMPTS} percobaan: ${err.message}`;
+        setLoadingPct(0);
+        retryBtn.classList.add('show');
+        cancelBtn.classList.add('show');
+      }
     }
   }
 }
+document.getElementById('loadingRetryBtn').addEventListener('click', ()=>{
+  attemptInitialSync();
+});
 
 async function refreshFromServerInBackground(){
   try{
