@@ -1095,6 +1095,7 @@ function renderDataSiswaList(){
   wrap.querySelectorAll('[data-del-no]').forEach(btn=>{
     btn.addEventListener('click', async ()=>{
       const no = btn.dataset.delNo, kelas = btn.dataset.delKelas;
+      if(!confirmHapusDenganPassword('Yakin hapus data siswa No. '+no+' ('+kelas+')? Tindakan ini tidak bisa dibatalkan.')) return;
       showLoading('Menghapus siswa...');
       try{
         await apiPost('deleteSiswa', {no, kelas});
@@ -1130,8 +1131,23 @@ document.getElementById('btnAddManual').addEventListener('click', async ()=>{
   finally{ hideLoading(); }
 });
 
+/* ---- Password konfirmasi untuk SEMUA aksi hapus (satuan maupun keseluruhan) ----
+   Melindungi supaya data tidak terhapus tidak sengaja. Ganti nilai di bawah
+   sesuai kebutuhan. */
+const DELETE_PASSWORD = 'HAPUS123';
+function confirmHapusDenganPassword(pesanKonfirmasi){
+  if(!confirm(pesanKonfirmasi)) return false;
+  const inputPass = prompt('Masukkan password untuk konfirmasi penghapusan:');
+  if(inputPass === null) return false;
+  if(inputPass !== DELETE_PASSWORD){
+    toast('Password salah. Penghapusan dibatalkan.', true);
+    return false;
+  }
+  return true;
+}
+
 document.getElementById('btnResetAll').addEventListener('click', async ()=>{
-  if(!confirm('Yakin hapus SEMUA data siswa, kehadiran, dan catatan kasus di Google Sheets? Tindakan ini tidak bisa dibatalkan.')) return;
+  if(!confirmHapusDenganPassword('Yakin hapus SEMUA data siswa, kehadiran, dan catatan kasus di Google Sheets? Tindakan ini tidak bisa dibatalkan.')) return;
   showLoading('Menghapus semua data...');
   try{
     await apiPost('resetAll', {});
@@ -1745,7 +1761,7 @@ function attachCaseCardHandlers(wrap, kelas){
   });
   wrap.querySelectorAll('[data-del-id]').forEach(btn=>{
     btn.addEventListener('click', async ()=>{
-      if(!confirm('Hapus catatan ini beserta seluruh riwayatnya?')) return;
+      if(!confirmHapusDenganPassword('Hapus catatan ini beserta seluruh riwayatnya?')) return;
       const id = btn.dataset.delId;
       showLoading('Menghapus catatan...');
       try{
@@ -1869,7 +1885,7 @@ function attachUmpanBalikHandlers(wrap, kelas){
   });
   wrap.querySelectorAll('[data-ub-del]').forEach(btn=>{
     btn.addEventListener('click', async ()=>{
-      if(!confirm('Hapus pesan umpan balik ini?')) return;
+      if(!confirmHapusDenganPassword('Hapus pesan umpan balik ini?')) return;
       const id = btn.dataset.ubDel;
       showLoading('Menghapus pesan...');
       try{
