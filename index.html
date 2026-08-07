@@ -18,6 +18,7 @@
     --izin:#C4893A; --izin-bg:#F5EBDA;
     --sakit:#4E6E93; --sakit-bg:#E5EAF2;
     --alpa:#B8493C; --alpa-bg:#F5E2DE;
+    --terlambat:#7B4FA6; --terlambat-bg:#EEE6F5;
     --card:#FFFFFF;
     --shadow:0 2px 10px rgba(28,58,68,0.08);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -162,6 +163,7 @@
   .st-btn[data-st="Sakit"].active{background:var(--sakit-bg); border-color:var(--sakit); color:var(--sakit);}
   .st-btn[data-st="Izin"].active{background:var(--izin-bg); border-color:var(--izin); color:var(--izin);}
   .st-btn[data-st="Alpa"].active{background:var(--alpa-bg); border-color:var(--alpa); color:var(--alpa);}
+  .st-btn[data-st="Terlambat"].active{background:var(--terlambat-bg); border-color:var(--terlambat); color:var(--terlambat);}
 
   /* ===== Badge "Keterangan Tugas" (khusus kelas Guru) ===== */
   .tugas-badge{
@@ -199,6 +201,7 @@
   .badge.Sakit{background:var(--sakit-bg); color:var(--sakit);}
   .badge.Izin{background:var(--izin-bg); color:var(--izin);}
   .badge.Alpa{background:var(--alpa-bg); color:var(--alpa);}
+  .badge.Terlambat{background:var(--terlambat-bg); color:var(--terlambat);}
   .badge.Selesai{background:var(--hadir-bg); color:var(--hadir);}
   .badge.DalamProses{background:var(--izin-bg); color:var(--izin);}
   .badge.PerluTindakan{background:var(--alpa-bg); color:var(--alpa);}
@@ -259,6 +262,7 @@
   .summary-chip .l{font-size:10px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em;}
   .summary-chip.Hadir .n{color:var(--hadir);} .summary-chip.Sakit .n{color:var(--sakit);}
   .summary-chip.Izin .n{color:var(--izin);} .summary-chip.Alpa .n{color:var(--alpa);}
+  .summary-chip.Terlambat .n{color:var(--terlambat);}
   .report-grid{display:grid; gap:8px; margin-top:10px;}
   .report-grid .summary-chip{min-width:0;}
   .print-shell{display:none;}
@@ -271,6 +275,51 @@
   .action-card .kls{font-size:11px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace; margin-bottom:7px;}
   .action-card .reasons{display:flex; flex-direction:column; gap:5px;}
   .action-card .reason{font-size:11.5px; background:var(--alpa-bg); color:var(--alpa); padding:5px 8px; border-radius:6px; line-height:1.4;}
+
+  /* ===== Kartu "Absensi Harian" (ringkasan wali kelas setelah pilih kelas) ===== */
+  .ah-card{padding:0; overflow:hidden;}
+  .ah-head{
+    background:linear-gradient(135deg, var(--ink) 0%, #2f5676 100%); color:#fff;
+    padding:16px 15px; display:flex; align-items:center; gap:11px;
+  }
+  .ah-badge{
+    width:34px; height:34px; border-radius:8px; background:#F0C419; color:#1C1206;
+    font-family:'Fraunces',serif; font-weight:800; font-size:16px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ah-school-name{font-size:11px; font-weight:600; opacity:.85; line-height:1.3;}
+  .ah-head-title{font-family:'Fraunces',serif; font-weight:700; font-size:18px; line-height:1.3; margin-top:1px;}
+  .ah-body{padding:15px;}
+  .ah-row{display:flex; align-items:center; gap:8px; margin-bottom:9px;}
+  .ah-row input[type=date]{flex:1;}
+  .ah-kelas-chip{
+    font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:11.5px; color:var(--ink);
+    background:var(--paper); border:1px solid var(--rule); border-radius:20px; padding:0 12px;
+    white-space:nowrap; display:flex; align-items:center;
+  }
+  .ah-pencatat{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-soft); margin-bottom:15px;}
+  .ah-pencatat input{border:none; border-bottom:1px dashed var(--rule); background:transparent; padding:2px 3px; font-size:12.5px; width:auto; flex:1; color:var(--ink);}
+  .ah-pencatat input:focus{border-color:var(--ink-soft);}
+  .ah-stats{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-bottom:16px;}
+  .ah-stat{background:var(--card); border:1px solid var(--rule); border-radius:10px; overflow:hidden; text-align:center;}
+  .ah-stat .hd{font-size:8.5px; font-weight:700; text-transform:uppercase; letter-spacing:.02em; color:#fff; padding:5px 2px;}
+  .ah-stat .val{font-family:'Fraunces',serif; font-weight:700; font-size:20px; padding:7px 2px 8px; line-height:1;}
+  .ah-stat.Hadir .hd{background:var(--hadir);} .ah-stat.Hadir .val{color:var(--hadir);}
+  .ah-stat.Sakit .hd{background:var(--sakit);} .ah-stat.Sakit .val{color:var(--sakit);}
+  .ah-stat.Izin .hd{background:var(--izin);} .ah-stat.Izin .val{color:var(--izin);}
+  .ah-stat.Alpa .hd{background:var(--alpa);} .ah-stat.Alpa .val{color:var(--alpa);}
+  .ah-stat.Terlambat .hd{background:var(--terlambat);} .ah-stat.Terlambat .val{color:var(--terlambat);}
+  .ah-list-title{font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft); margin-bottom:4px;}
+  .ah-item{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 3px; border-bottom:1px solid var(--rule); font-size:13px;}
+  .ah-item:last-child{border-bottom:none;}
+  .ah-item .ah-no{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-faint); margin-right:6px;}
+  .ah-item .ah-name{font-weight:600; flex:1; min-width:0;}
+  .ah-item .ah-status{font-size:11px; font-weight:700; white-space:nowrap;}
+  .ah-item .ah-status.Sakit{color:var(--sakit);}
+  .ah-item .ah-status.Izin{color:var(--izin);}
+  .ah-item .ah-status.Alpa{color:var(--alpa);}
+  .ah-item .ah-status.Terlambat{color:var(--terlambat);}
+  .ah-empty{padding:14px 3px; text-align:center; color:var(--ink-soft); font-size:12.5px;}
 
   .empty-state{text-align:center; padding:30px 16px; color:var(--ink-soft); font-size:13px;}
   .empty-state .ico{font-size:24px; display:block; margin-bottom:8px;}
@@ -539,6 +588,29 @@
 
   <!-- ===================== TAB: WALI KELAS ===================== -->
   <section class="panel" id="panel-wali">
+    <div class="card ah-card" id="waliAbsensiCard" style="display:none;">
+      <div class="ah-head">
+        <div class="ah-badge">K</div>
+        <div>
+          <div class="ah-school-name" id="ahSchoolName">SMP Negeri 1 Cikalongkulon</div>
+          <div class="ah-head-title">ABSENSI HARIAN</div>
+        </div>
+      </div>
+      <div class="ah-body">
+        <div class="ah-row">
+          <input type="date" id="ahTanggal">
+          <span class="ah-kelas-chip" id="ahKelasChip"></span>
+        </div>
+        <div class="ah-pencatat">
+          <label>Pencatat:</label>
+          <input type="text" id="ahPencatat" placeholder="Nama pencatat (opsional)">
+        </div>
+        <div class="ah-stats" id="ahStats"></div>
+        <div class="ah-list-title">Siswa Tidak Hadir / Terlambat</div>
+        <div id="ahListWrap"></div>
+      </div>
+    </div>
+
     <div class="card">
       <h2><span class="num">01</span>Catatan Kejadian / Kasus</h2>
       <div class="field"><label>Kelas Wali</label><select id="waliKelas"><option value="">Pilih kelas</option></select></div>
@@ -778,6 +850,12 @@
       <h2><span class="num">06</span>Peringkat Jumlah Izin</h2>
       <p class="hint">Siswa diurutkan dari jumlah Izin terbanyak, berdasarkan rentang tanggal pada Rekap Kehadiran di atas.</p>
       <div id="kepsekIzinRankWrap"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">07</span>Peringkat Jumlah Terlambat</h2>
+      <p class="hint">Siswa diurutkan dari jumlah Terlambat terbanyak, berdasarkan rentang tanggal pada Rekap Kehadiran di atas.</p>
+      <div id="kepsekTerlambatRankWrap"></div>
     </div>
   </section>
 
@@ -1473,7 +1551,8 @@ function renderGuruTable(){
     wrap.innerHTML = `<div class="empty-state"><span class="ico">👤</span>Belum ada siswa di kelas ini.</div>`;
     document.getElementById('guruSummary').innerHTML=''; return;
   }
-  const statuses = ['Hadir','Sakit','Izin','Alpa'];
+  const statuses = ['Hadir','Sakit','Izin','Alpa','Terlambat'];
+  const statusInisial = {Hadir:'H', Sakit:'S', Izin:'I', Alpa:'A', Terlambat:'T'};
   wrap.innerHTML = students.map(s=>{
     const key = studentKey(s);
     const isGuru = s.kelas === KELAS_GURU;
@@ -1485,7 +1564,7 @@ function renderGuruTable(){
         ${isGuru ? `<div>${tugasBadgeHtml(key, s.kelas)}</div>` : ''}
       </div>
       <div class="status-btns" data-key="${escapeHtml(key)}" data-nama="${escapeHtml(s.nama)}" data-kelas="${escapeHtml(s.kelas)}">
-        ${statuses.map(st=>`<button class="st-btn ${currentGuruRecord[key]===st?'active':''}" data-st="${st}">${st==='Hadir'?'H':st==='Sakit'?'S':st==='Izin'?'I':'A'}</button>`).join('')}
+        ${statuses.map(st=>`<button class="st-btn ${currentGuruRecord[key]===st?'active':''}" data-st="${st}">${statusInisial[st]}</button>`).join('')}
       </div>
     </div>
   `;
@@ -1525,7 +1604,7 @@ function renderGuruTable(){
 }
 
 function renderGuruSummary(){
-  const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0};
+  const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0};
   Object.values(currentGuruRecord).forEach(st=>{ if(counts[st]!==undefined) counts[st]++; });
   document.getElementById('guruSummary').innerHTML = Object.keys(counts).map(st=>`
     <div class="summary-chip ${st}"><div class="n">${counts[st]}</div><div class="l">${st}</div></div>
@@ -1546,11 +1625,11 @@ async function renderGuruRekap(){
   catch(err){ wrap.innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`; return; }
 
   const relevantStudents = kelas === 'all' ? siswaList : studentsInKelas(kelas);
-  const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0};
+  const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0};
   filtered.forEach(r=>{ if(counts[r.status] !== undefined) counts[r.status]++; });
 
   const perStudentMap = {};
-  relevantStudents.forEach(s=>{ perStudentMap[`${s.kelas}::${s.no}`] = {nama:s.nama, kelas:s.kelas, no:s.no, Hadir:0, Sakit:0, Izin:0, Alpa:0}; });
+  relevantStudents.forEach(s=>{ perStudentMap[`${s.kelas}::${s.no}`] = {nama:s.nama, kelas:s.kelas, no:s.no, Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0}; });
   filtered.forEach(r=>{
     const key = `${r.kelas}::${r.no}`;
     if(perStudentMap[key] && counts[r.status] !== undefined){ perStudentMap[key][r.status] = (perStudentMap[key][r.status] || 0) + 1; }
@@ -1567,6 +1646,7 @@ async function renderGuruRekap(){
         <div class="summary-chip Sakit"><div class="n">${item.Sakit}</div><div class="l">Sakit</div></div>
         <div class="summary-chip Izin"><div class="n">${item.Izin}</div><div class="l">Izin</div></div>
         <div class="summary-chip Alpa"><div class="n">${item.Alpa}</div><div class="l">Alpa</div></div>
+        <div class="summary-chip Terlambat"><div class="n">${item.Terlambat}</div><div class="l">Terlambat</div></div>
       </div>
     </div>
   `).join('');
@@ -1608,6 +1688,7 @@ async function renderGuruRekap(){
         <div class="summary-chip Sakit"><div class="n">${counts.Sakit}</div><div class="l">Sakit</div></div>
         <div class="summary-chip Izin"><div class="n">${counts.Izin}</div><div class="l">Izin</div></div>
         <div class="summary-chip Alpa"><div class="n">${counts.Alpa}</div><div class="l">Alpa</div></div>
+        <div class="summary-chip Terlambat"><div class="n">${counts.Terlambat}</div><div class="l">Terlambat</div></div>
       </div>
       <div style="margin-top:12px;">
         <div class="muted" style="margin-bottom:6px;">Rekap per siswa</div>
@@ -1634,11 +1715,11 @@ async function printGuruRekap(){
     const sections = classes.map(kelas=>{
       const relevantStudents = studentsInKelas(kelas);
       const filtered = dataPerKelas[kelas];
-      const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0};
+      const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0};
       filtered.forEach(r=>{ if(counts[r.status] !== undefined) counts[r.status]++; });
 
       const perStudentMap = {};
-      relevantStudents.forEach(s=>{ perStudentMap[`${s.kelas}::${s.no}`] = {nama:s.nama, kelas:s.kelas, no:s.no, Hadir:0, Sakit:0, Izin:0, Alpa:0}; });
+      relevantStudents.forEach(s=>{ perStudentMap[`${s.kelas}::${s.no}`] = {nama:s.nama, kelas:s.kelas, no:s.no, Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0}; });
       filtered.forEach(r=>{
         const key = `${r.kelas}::${r.no}`;
         if(perStudentMap[key]) perStudentMap[key][r.status] = (perStudentMap[key][r.status] || 0) + 1;
@@ -1655,6 +1736,7 @@ async function printGuruRekap(){
             <div class="summary-chip Sakit"><div class="n">${item.Sakit}</div><div class="l">Sakit</div></div>
             <div class="summary-chip Izin"><div class="n">${item.Izin}</div><div class="l">Izin</div></div>
             <div class="summary-chip Alpa"><div class="n">${item.Alpa}</div><div class="l">Alpa</div></div>
+            <div class="summary-chip Terlambat"><div class="n">${item.Terlambat}</div><div class="l">Terlambat</div></div>
           </div>
         </div>
       `).join('');
@@ -1668,6 +1750,7 @@ async function printGuruRekap(){
             <div class="summary-chip Sakit"><div class="n">${counts.Sakit}</div><div class="l">Sakit</div></div>
             <div class="summary-chip Izin"><div class="n">${counts.Izin}</div><div class="l">Izin</div></div>
             <div class="summary-chip Alpa"><div class="n">${counts.Alpa}</div><div class="l">Alpa</div></div>
+            <div class="summary-chip Terlambat"><div class="n">${counts.Terlambat}</div><div class="l">Terlambat</div></div>
           </div>
           <div style="margin-top:12px;">
             <div class="muted" style="margin-bottom:6px;">Rekap per siswa</div>
@@ -1877,8 +1960,13 @@ async function renderWaliPanel(){
   const kartuCard = document.getElementById('waliKartuCard');
   const listCard = document.getElementById('waliListCard');
   const umpanBalikCard = document.getElementById('waliUmpanBalikCard');
-  if(!kelas){ form.style.display='none'; kartuCard.style.display='none'; listCard.style.display='none'; umpanBalikCard.style.display='none'; return; }
-  form.style.display='block'; kartuCard.style.display='block'; listCard.style.display='block'; umpanBalikCard.style.display='block';
+  const absensiCard = document.getElementById('waliAbsensiCard');
+  if(!kelas){ form.style.display='none'; kartuCard.style.display='none'; listCard.style.display='none'; umpanBalikCard.style.display='none'; absensiCard.style.display='none'; return; }
+  form.style.display='block'; kartuCard.style.display='block'; listCard.style.display='block'; umpanBalikCard.style.display='block'; absensiCard.style.display='block';
+
+  document.getElementById('ahKelasChip').textContent = kelas;
+  if(!document.getElementById('ahTanggal').value) document.getElementById('ahTanggal').value = todayISO();
+  renderAbsensiHarian(kelas);
 
   resetKasusSiswaDropdown();
   syncPoinFromJenis();
@@ -1905,6 +1993,65 @@ async function renderWaliPanel(){
   }catch(err){
     document.getElementById('waliUmpanBalikWrap').innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`;
   }
+}
+
+/* ---- Kartu "Absensi Harian" — ringkasan kehadiran kelas pada satu tanggal ---- */
+const AH_PENCATAT_KEY = 'bkKehadiran_ahPencatat';
+(function initAhPencatat(){
+  try{
+    const saved = localStorage.getItem(AH_PENCATAT_KEY);
+    if(saved) document.getElementById('ahPencatat').value = saved;
+  }catch(e){}
+})();
+document.getElementById('ahPencatat').addEventListener('input', (e)=>{
+  try{ localStorage.setItem(AH_PENCATAT_KEY, e.target.value); }catch(e){}
+});
+document.getElementById('ahTanggal').addEventListener('change', ()=>{
+  const kelas = document.getElementById('waliKelas').value;
+  if(kelas) renderAbsensiHarian(kelas);
+});
+
+async function renderAbsensiHarian(kelas){
+  const statsWrap = document.getElementById('ahStats');
+  const listWrap = document.getElementById('ahListWrap');
+  const tanggal = document.getElementById('ahTanggal').value || todayISO();
+  const statuses = ['Hadir','Sakit','Izin','Alpa','Terlambat'];
+  statsWrap.innerHTML = statuses.map(st=>`<div class="ah-stat ${st}"><div class="hd">${st}</div><div class="val">&hellip;</div></div>`).join('');
+  listWrap.innerHTML = '<div class="ah-empty">Memuat data absensi...</div>';
+  let records;
+  try{ records = await loadKehadiranByDate(tanggal, kelas); }
+  catch(err){
+    statsWrap.innerHTML = statuses.map(st=>`<div class="ah-stat ${st}"><div class="hd">${st}</div><div class="val">-</div></div>`).join('');
+    listWrap.innerHTML = `<div class="ah-empty">Gagal memuat: ${escapeHtml(err.message)}</div>`;
+    return;
+  }
+
+  const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0};
+  records.forEach(r=>{ if(counts[r.status] !== undefined) counts[r.status]++; });
+  statsWrap.innerHTML = statuses.map(st=>`<div class="ah-stat ${st}"><div class="hd">${st}</div><div class="val">${counts[st]}</div></div>`).join('');
+
+  if(records.length === 0){
+    listWrap.innerHTML = `<div class="ah-empty">Belum ada data absensi untuk ${escapeHtml(kelas)} pada ${fmtTanggal(tanggal)}.</div>`;
+    return;
+  }
+
+  const tidakHadir = records.filter(r=> r.status !== 'Hadir')
+    .sort((a,b)=> (a.no+'').localeCompare(b.no+'','id',{numeric:true}));
+
+  if(tidakHadir.length === 0){
+    listWrap.innerHTML = `<div class="ah-empty">Semua siswa hadir pada ${fmtTanggal(tanggal)} 🎉</div>`;
+    return;
+  }
+
+  listWrap.innerHTML = tidakHadir.map((r,i)=>`
+    <div class="ah-item">
+      <div style="display:flex; align-items:center; min-width:0;">
+        <span class="ah-no">${i+1}.</span>
+        <span class="ah-name">${escapeHtml(r.nama)}</span>
+      </div>
+      <span class="ah-status ${r.status}">${escapeHtml(r.status)}</span>
+    </div>
+  `).join('');
 }
 
 document.getElementById('btnSimpanKasus').addEventListener('click', async ()=>{
@@ -2210,7 +2357,7 @@ async function renderKepsekAll(){
 function computeStatusCountsPerSiswa(records){
   const map = {};
   siswaList.forEach(s=>{
-    map[`${s.kelas}::${s.no}`] = { no:s.no, nama:s.nama, kelas:s.kelas, Hadir:0, Sakit:0, Izin:0, Alpa:0 };
+    map[`${s.kelas}::${s.no}`] = { no:s.no, nama:s.nama, kelas:s.kelas, Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0 };
   });
   records.forEach(r=>{
     const key = `${r.kelas}::${r.no}`;
@@ -2240,7 +2387,7 @@ function renderStatusRankCard(wrapId, statField, records, emoji){
 }
 
 function clearStatusRankCards(msg){
-  ['kepsekAlpaRankWrap','kepsekSakitRankWrap','kepsekIzinRankWrap'].forEach(id=>{
+  ['kepsekAlpaRankWrap','kepsekSakitRankWrap','kepsekIzinRankWrap','kepsekTerlambatRankWrap'].forEach(id=>{
     const wrap = document.getElementById(id);
     if(wrap) wrap.innerHTML = msg;
   });
@@ -2308,6 +2455,7 @@ async function renderKepsekRekap(){
   renderStatusRankCard('kepsekAlpaRankWrap', 'Alpa', allRecords, '✓');
   renderStatusRankCard('kepsekSakitRankWrap', 'Sakit', allRecords, '✓');
   renderStatusRankCard('kepsekIzinRankWrap', 'Izin', allRecords, '✓');
+  renderStatusRankCard('kepsekTerlambatRankWrap', 'Terlambat', allRecords, '✓');
 }
 
 function renderKepsekKartu(){
