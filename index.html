@@ -163,6 +163,34 @@
   .st-btn[data-st="Izin"].active{background:var(--izin-bg); border-color:var(--izin); color:var(--izin);}
   .st-btn[data-st="Alpa"].active{background:var(--alpa-bg); border-color:var(--alpa); color:var(--alpa);}
 
+  /* ===== Badge "Keterangan Tugas" (khusus kelas Guru) ===== */
+  .tugas-badge{
+    font-size:11px; font-weight:600; padding:3px 8px; border-radius:20px; white-space:nowrap;
+    display:inline-flex; align-items:center; gap:4px; margin-top:4px; cursor:pointer; border:1.5px solid transparent;
+  }
+  .tugas-badge.ada{background:var(--hadir-bg); color:var(--hadir); border-color:var(--hadir);}
+  .tugas-badge.tidak{background:var(--alpa-bg); color:var(--alpa); border-color:var(--alpa);}
+  .tugas-badge.kosong{background:var(--izin-bg); color:var(--izin); border-color:var(--izin);}
+  .status-row.guru-row{flex-wrap:wrap;}
+  .status-row.guru-row .who{width:100%; flex:none; margin-bottom:2px;}
+
+  /* ===== Modal popup "Memberikan Tugas" ===== */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(28,58,68,.55); display:none; align-items:flex-end;
+    justify-content:center; z-index:400; padding:0;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal-sheet{
+    background:var(--card); width:100%; max-width:640px; border-radius:16px 16px 0 0;
+    padding:20px 18px calc(20px + var(--safe-bottom)); box-shadow:0 -4px 20px rgba(28,58,68,.2);
+    animation:slideUp .2s ease;
+  }
+  @keyframes slideUp{from{transform:translateY(16px); opacity:0;} to{transform:none; opacity:1;}}
+  .modal-sheet h3{font-family:'Fraunces',serif; font-size:16px; font-weight:600; margin:0 0 4px;}
+  .modal-sheet p.hint{color:var(--ink-soft); font-size:12.5px; margin:0 0 16px; line-height:1.5;}
+  .modal-sheet .btn-row{flex-direction:column;}
+  .modal-sheet .btn-row .btn{min-width:0;}
+
   .badge{
     display:inline-flex; align-items:center; gap:5px; font-family:'IBM Plex Mono',monospace;
     font-size:10.5px; font-weight:600; padding:3px 9px; border-radius:20px; white-space:nowrap;
@@ -780,6 +808,19 @@
 <div class="toast" id="toast"><span class="dot"></span><span id="toastMsg"></span></div>
 <div id="printShell" class="print-shell"></div>
 
+<!-- ===================== MODAL: KETERANGAN TUGAS GURU (muncul saat guru ditandai tidak hadir) ===================== -->
+<div class="modal-overlay" id="tugasModalOverlay">
+  <div class="modal-sheet">
+    <h3 id="tugasModalNama">Keterangan Guru</h3>
+    <p class="hint" id="tugasModalHint">Apakah guru ini memberikan tugas untuk siswa selama tidak hadir?</p>
+    <div class="btn-row">
+      <button class="btn brass" id="btnTugasAda">✓ Memberikan Tugas</button>
+      <button class="btn danger" id="btnTugasTidak" style="border-color:var(--alpa); margin-top:8px;">✕ Tidak Memberikan Tugas</button>
+      <button class="btn secondary" id="btnTugasBatal" style="margin-top:8px;">Batal</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 /* Logo diambil langsung dari Google Drive (tautan berbagi publik) supaya file
@@ -819,6 +860,8 @@ let kehadiranRangeCache = {};    // key: `${kelas}|${start}|${end}`      -> arra
 let kasusCache = {};             // key: kelas (atau 'all')              -> array kasus
 let umpanBalikCache = {};        // key: kelas (atau 'all')              -> array umpan balik orang tua
 let currentGuruRecord = {};
+let currentGuruKeterangan = {}; // key: studentKey -> 'Memberikan Tugas' | 'Tidak Memberikan Tugas' | '' (khusus kelas "Guru")
+const KELAS_GURU = 'Guru'; // nama kelas khusus yang dianggap sebagai data kehadiran guru (bukan siswa)
 let selectedKasusSiswaNos = new Set(); // no siswa yang dicentang di dropdown checklist "Wali Kelas"
 const ALPA_THRESHOLD = 3;
 const STATUS_LABEL = {PerluTindakan:'Perlu Tindakan', DalamProses:'Dalam Proses', Selesai:'Selesai'};
@@ -1363,12 +1406,60 @@ async function loadCurrentGuruRecord(){
   const kelas = document.getElementById('guruKelas').value;
   const tanggal = document.getElementById('guruTanggal').value;
   currentGuruRecord = {};
+  currentGuruKeterangan = {};
   if(!tanggal || !kelas) return;
   const records = await loadKehadiranByDate(tanggal, kelas);
   const existing = {};
-  records.forEach(r => existing[`${r.kelas}::${r.no}`] = r.status);
+  const existingKet = {};
+  records.forEach(r => { existing[`${r.kelas}::${r.no}`] = r.status; existingKet[`${r.kelas}::${r.no}`] = r.keterangan || ''; });
   const students = kelas === 'all' ? siswaList : studentsInKelas(kelas);
-  students.forEach(s=>{ currentGuruRecord[studentKey(s)] = existing[studentKey(s)] || 'Hadir'; });
+  students.forEach(s=>{
+    const key = studentKey(s);
+    currentGuruRecord[key] = existing[key] || 'Hadir';
+    currentGuruKeterangan[key] = existingKet[key] || '';
+  });
+}
+
+/* ---- Popup "Memberikan Tugas / Tidak Memberikan Tugas", khusus kelas "Guru" ----
+   Dipanggil setiap kali status seorang "siswa" yang kelasnya KELAS_GURU diubah
+   menjadi selain Hadir, supaya kehadiran guru piket/pengganti bisa dimonitor
+   sekaligus dengan info apakah beliau meninggalkan tugas untuk siswa. */
+function openTugasModal(nama, statusBaru){
+  return new Promise(resolve=>{
+    const overlay = document.getElementById('tugasModalOverlay');
+    document.getElementById('tugasModalNama').textContent = `${nama} — ${statusBaru}`;
+    document.getElementById('tugasModalHint').textContent = 'Apakah guru ini memberikan tugas untuk siswa selama tidak hadir?';
+    overlay.classList.add('show');
+
+    const btnAda = document.getElementById('btnTugasAda');
+    const btnTidak = document.getElementById('btnTugasTidak');
+    const btnBatal = document.getElementById('btnTugasBatal');
+
+    function cleanup(result){
+      overlay.classList.remove('show');
+      btnAda.removeEventListener('click', onAda);
+      btnTidak.removeEventListener('click', onTidak);
+      btnBatal.removeEventListener('click', onBatal);
+      resolve(result);
+    }
+    function onAda(){ cleanup('Memberikan Tugas'); }
+    function onTidak(){ cleanup('Tidak Memberikan Tugas'); }
+    function onBatal(){ cleanup(null); }
+
+    btnAda.addEventListener('click', onAda);
+    btnTidak.addEventListener('click', onTidak);
+    btnBatal.addEventListener('click', onBatal);
+  });
+}
+
+function tugasBadgeHtml(key, kelas){
+  if(kelas !== KELAS_GURU) return '';
+  const status = currentGuruRecord[key];
+  if(status === 'Hadir') return '';
+  const ket = currentGuruKeterangan[key] || '';
+  if(ket === 'Memberikan Tugas') return `<span class="tugas-badge ada" data-key="${escapeHtml(key)}">📝 Memberikan Tugas</span>`;
+  if(ket === 'Tidak Memberikan Tugas') return `<span class="tugas-badge tidak" data-key="${escapeHtml(key)}">🚫 Tidak Memberikan Tugas</span>`;
+  return `<span class="tugas-badge kosong" data-key="${escapeHtml(key)}">⚠️ Isi keterangan tugas</span>`;
 }
 
 function renderGuruTable(){
@@ -1383,24 +1474,52 @@ function renderGuruTable(){
     document.getElementById('guruSummary').innerHTML=''; return;
   }
   const statuses = ['Hadir','Sakit','Izin','Alpa'];
-  wrap.innerHTML = students.map(s=>`
-    <div class="status-row">
-      <div class="who"><div class="name">${escapeHtml(s.nama)}</div><div class="no">No. ${escapeHtml(s.no)} &middot; ${escapeHtml(s.kelas)}</div></div>
-      <div class="status-btns" data-key="${escapeHtml(studentKey(s))}">
-        ${statuses.map(st=>`<button class="st-btn ${currentGuruRecord[studentKey(s)]===st?'active':''}" data-st="${st}">${st==='Hadir'?'H':st==='Sakit'?'S':st==='Izin'?'I':'A'}</button>`).join('')}
+  wrap.innerHTML = students.map(s=>{
+    const key = studentKey(s);
+    const isGuru = s.kelas === KELAS_GURU;
+    return `
+    <div class="status-row ${isGuru?'guru-row':''}">
+      <div class="who">
+        <div class="name">${escapeHtml(s.nama)}</div>
+        <div class="no">No. ${escapeHtml(s.no)} &middot; ${escapeHtml(s.kelas)}</div>
+        ${isGuru ? `<div>${tugasBadgeHtml(key, s.kelas)}</div>` : ''}
+      </div>
+      <div class="status-btns" data-key="${escapeHtml(key)}" data-nama="${escapeHtml(s.nama)}" data-kelas="${escapeHtml(s.kelas)}">
+        ${statuses.map(st=>`<button class="st-btn ${currentGuruRecord[key]===st?'active':''}" data-st="${st}">${st==='Hadir'?'H':st==='Sakit'?'S':st==='Izin'?'I':'A'}</button>`).join('')}
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   wrap.querySelectorAll('.status-btns').forEach(group=>{
     const key = group.dataset.key;
+    const nama = group.dataset.nama;
+    const kelasSiswa = group.dataset.kelas;
     group.querySelectorAll('.st-btn').forEach(btn=>{
-      btn.addEventListener('click', ()=>{
-        currentGuruRecord[key] = btn.dataset.st;
-        group.querySelectorAll('.st-btn').forEach(b=>b.classList.toggle('active', b===btn));
-        renderGuruSummary();
+      btn.addEventListener('click', async ()=>{
+        const statusBaru = btn.dataset.st;
+        const statusLama = currentGuruRecord[key];
+        if(kelasSiswa === KELAS_GURU && statusBaru !== 'Hadir'){
+          const hasil = await openTugasModal(nama, statusBaru);
+          if(hasil === null) return; // dibatalkan, status tidak berubah
+          currentGuruKeterangan[key] = hasil;
+        } else if(kelasSiswa === KELAS_GURU && statusBaru === 'Hadir'){
+          currentGuruKeterangan[key] = ''; // hadir lagi -> keterangan tugas dikosongkan
+        }
+        currentGuruRecord[key] = statusBaru;
+        renderGuruTable();
       });
     });
+    // klik badge keterangan tugas untuk mengubah pilihan kembali
+    const badge = wrap.querySelector(`.tugas-badge[data-key="${CSS.escape(key)}"]`);
+    if(badge){
+      badge.addEventListener('click', async ()=>{
+        const hasil = await openTugasModal(nama, currentGuruRecord[key]);
+        if(hasil === null) return;
+        currentGuruKeterangan[key] = hasil;
+        renderGuruTable();
+      });
+    }
   });
   renderGuruSummary();
 }
@@ -1452,6 +1571,34 @@ async function renderGuruRekap(){
     </div>
   `).join('');
 
+  // Khusus kelas "Guru": tampilkan riwayat ketidakhadiran lengkap dengan
+  // keterangan tugas, supaya kehadiran guru benar-benar bisa dimonitor.
+  const guruTugasSection = (kelas === KELAS_GURU || kelas === 'all') ? (()=>{
+    const riwayat = filtered
+      .filter(r => r.kelas === KELAS_GURU && r.status !== 'Hadir')
+      .sort((a,b)=> b.tanggal.localeCompare(a.tanggal));
+    if(riwayat.length === 0) return '';
+    const rows = riwayat.map(r=>{
+      const ket = r.keterangan || '';
+      const badgeClass = ket === 'Memberikan Tugas' ? 'ada' : (ket === 'Tidak Memberikan Tugas' ? 'tidak' : 'kosong');
+      const badgeText = ket || 'Belum ada keterangan';
+      return `
+      <div class="status-row" style="padding:10px 4px;">
+        <div class="who">
+          <div class="name">${escapeHtml(r.nama)} <span class="kelas-pill" style="margin-left:4px;">${escapeHtml(r.status)}</span></div>
+          <div class="no">${fmtTanggal(r.tanggal)}</div>
+          <span class="tugas-badge ${badgeClass}" style="cursor:default;">${badgeClass==='ada'?'📝':badgeClass==='tidak'?'🚫':'⚠️'} ${escapeHtml(badgeText)}</span>
+        </div>
+      </div>`;
+    }).join('');
+    return `
+      <div style="margin-top:16px;">
+        <div class="muted" style="margin-bottom:6px;">Riwayat ketidakhadiran guru &amp; keterangan tugas</div>
+        ${rows}
+      </div>
+    `;
+  })() : '';
+
   wrap.innerHTML = `
     <div class="card" style="margin-bottom:0;">
       <h3 style="margin:0 0 8px; font-size:15px;">${kelas === 'all' ? 'Semua kelas' : kelas}</h3>
@@ -1466,6 +1613,7 @@ async function renderGuruRekap(){
         <div class="muted" style="margin-bottom:6px;">Rekap per siswa</div>
         ${perStudentRows}
       </div>
+      ${guruTugasSection}
     </div>
   `;
 }
@@ -1558,7 +1706,7 @@ document.getElementById('btnCetakRekap').addEventListener('click', printGuruReka
 document.getElementById('btnHadirSemua').addEventListener('click', ()=>{
   const kelas = document.getElementById('guruKelas').value;
   if(!kelas){ toast('Pilih kelas terlebih dahulu', true); return; }
-  Object.keys(currentGuruRecord).forEach(key=> currentGuruRecord[key] = 'Hadir');
+  Object.keys(currentGuruRecord).forEach(key=>{ currentGuruRecord[key] = 'Hadir'; currentGuruKeterangan[key] = ''; });
   renderGuruTable();
   toast('Semua siswa ditandai Hadir');
 });
@@ -1568,7 +1716,23 @@ document.getElementById('btnSimpanKehadiran').addEventListener('click', async ()
   const tanggal = document.getElementById('guruTanggal').value;
   if(!kelas || !tanggal){ toast('Pilih kelas dan tanggal', true); return; }
   const students = kelas === 'all' ? siswaList : studentsInKelas(kelas);
-  const records = students.map(s=>({no:s.no, nama:s.nama, kelas:s.kelas, status:currentGuruRecord[studentKey(s)]||'Hadir'}));
+
+  // Validasi: setiap guru (kelas === "Guru") yang tidak hadir wajib punya
+  // keterangan "Memberikan Tugas" / "Tidak Memberikan Tugas" sebelum disimpan,
+  // supaya kehadiran guru benar-benar bisa dimonitor lengkap dengan info tugas.
+  const guruBelumLengkap = students.find(s=> s.kelas === KELAS_GURU
+    && currentGuruRecord[studentKey(s)] !== 'Hadir'
+    && !currentGuruKeterangan[studentKey(s)]);
+  if(guruBelumLengkap){
+    toast(`Isi dulu keterangan tugas untuk ${guruBelumLengkap.nama}`, true);
+    return;
+  }
+
+  const records = students.map(s=>({
+    no:s.no, nama:s.nama, kelas:s.kelas,
+    status:currentGuruRecord[studentKey(s)]||'Hadir',
+    keterangan: s.kelas === KELAS_GURU ? (currentGuruKeterangan[studentKey(s)] || '') : ''
+  }));
   showLoading('Menyimpan kehadiran...');
   try{
     await apiPost('saveKehadiran', {tanggal, kelas, records});
