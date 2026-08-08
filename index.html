@@ -297,9 +297,6 @@
     background:var(--paper); border:1px solid var(--rule); border-radius:20px; padding:0 12px;
     white-space:nowrap; display:flex; align-items:center;
   }
-  .ah-pencatat{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-soft); margin-bottom:15px;}
-  .ah-pencatat input{border:none; border-bottom:1px dashed var(--rule); background:transparent; padding:2px 3px; font-size:12.5px; width:auto; flex:1; color:var(--ink);}
-  .ah-pencatat input:focus{border-color:var(--ink-soft);}
   .ah-stats{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-bottom:16px;}
   .ah-stat{background:var(--card); border:1px solid var(--rule); border-radius:10px; overflow:hidden; text-align:center;}
   .ah-stat .hd{font-size:8.5px; font-weight:700; text-transform:uppercase; letter-spacing:.02em; color:#fff; padding:5px 2px;}
@@ -319,6 +316,7 @@
   .ah-item .ah-status.Izin{color:var(--izin);}
   .ah-item .ah-status.Alpa{color:var(--alpa);}
   .ah-item .ah-status.Terlambat{color:var(--terlambat);}
+  .ah-item .ah-petugas{font-size:9.5px; font-weight:400; color:var(--ink-faint); margin-top:1px;}
   .ah-empty{padding:14px 3px; text-align:center; color:var(--ink-soft); font-size:12.5px;}
 
   .empty-state{text-align:center; padding:30px 16px; color:var(--ink-soft); font-size:13px;}
@@ -552,6 +550,7 @@
       <h2><span class="num">01</span>Input Kehadiran</h2>
       <p class="hint">Semua siswa otomatis <b>Hadir</b> &mdash; ketuk status lain hanya untuk yang tidak hadir.</p>
       <div class="stack">
+        <div class="field"><label>Nama Petugas Piket</label><input type="text" id="guruPetugas" placeholder="Nama guru piket yang menginput"></div>
         <div class="field"><label>Tanggal</label><input type="date" id="guruTanggal"></div>
         <div class="field"><label>Kelas</label><select id="guruKelas"><option value="">Pilih kelas</option><option value="all">Semua kelas</option></select></div>
         <div class="btn-row">
@@ -601,14 +600,25 @@
           <input type="date" id="ahTanggal">
           <span class="ah-kelas-chip" id="ahKelasChip"></span>
         </div>
-        <div class="ah-pencatat">
-          <label>Pencatat:</label>
-          <input type="text" id="ahPencatat" placeholder="Nama pencatat (opsional)">
-        </div>
         <div class="ah-stats" id="ahStats"></div>
+        <div class="ah-petugas-info muted" id="ahPetugasInfo" style="font-size:11.5px; margin:-8px 0 12px;"></div>
         <div class="ah-list-title">Siswa Tidak Hadir / Terlambat</div>
         <div id="ahListWrap"></div>
       </div>
+    </div>
+
+    <div class="card" id="waliRentangCard" style="display:none;">
+      <h2><span class="num">05</span>Kehadiran per Rentang Tanggal</h2>
+      <div class="stack">
+        <div class="field"><label>Rentang Waktu</label>
+          <div class="btn-row">
+            <input type="date" id="waliRentangStart">
+            <input type="date" id="waliRentangEnd">
+          </div>
+        </div>
+        <button class="btn brass" id="btnWaliRentangTampilkan">Tampilkan</button>
+      </div>
+      <div id="waliRentangWrap" style="margin-top:12px;"></div>
     </div>
 
     <div class="card">
@@ -1474,6 +1484,16 @@ function renderGuruKelasOptions(){
   }
 }
 document.getElementById('guruTanggal').value = todayISO();
+const GURU_PETUGAS_KEY = 'bkKehadiran_guruPetugas';
+(function initGuruPetugas(){
+  try{
+    const saved = localStorage.getItem(GURU_PETUGAS_KEY);
+    if(saved) document.getElementById('guruPetugas').value = saved;
+  }catch(e){}
+})();
+document.getElementById('guruPetugas').addEventListener('input', (e)=>{
+  try{ localStorage.setItem(GURU_PETUGAS_KEY, e.target.value); }catch(e){}
+});
 const defaultRekapStart = () => {
   const d = new Date(); d.setDate(d.getDate()-30); return d.toISOString().slice(0,10);
 };
@@ -1797,7 +1817,9 @@ document.getElementById('btnHadirSemua').addEventListener('click', ()=>{
 document.getElementById('btnSimpanKehadiran').addEventListener('click', async ()=>{
   const kelas = document.getElementById('guruKelas').value;
   const tanggal = document.getElementById('guruTanggal').value;
+  const petugas = document.getElementById('guruPetugas').value.trim();
   if(!kelas || !tanggal){ toast('Pilih kelas dan tanggal', true); return; }
+  if(!petugas){ toast('Isi nama petugas piket terlebih dahulu', true); return; }
   const students = kelas === 'all' ? siswaList : studentsInKelas(kelas);
 
   // Validasi: setiap guru (kelas === "Guru") yang tidak hadir wajib punya
@@ -1818,7 +1840,7 @@ document.getElementById('btnSimpanKehadiran').addEventListener('click', async ()
   }));
   showLoading('Menyimpan kehadiran...');
   try{
-    await apiPost('saveKehadiran', {tanggal, kelas, records});
+    await apiPost('saveKehadiran', {tanggal, kelas, records, petugas});
     /* FIX: sebelumnya hanya key `${kelas}|${tanggal}` yang diperbarui di cache,
        sehingga key `all|${tanggal}` (dipakai tab Kesiswaan untuk rekap semua
        kelas) bisa tetap berisi data lama/kosong jika sudah pernah di-cache
@@ -1961,12 +1983,17 @@ async function renderWaliPanel(){
   const listCard = document.getElementById('waliListCard');
   const umpanBalikCard = document.getElementById('waliUmpanBalikCard');
   const absensiCard = document.getElementById('waliAbsensiCard');
-  if(!kelas){ form.style.display='none'; kartuCard.style.display='none'; listCard.style.display='none'; umpanBalikCard.style.display='none'; absensiCard.style.display='none'; return; }
-  form.style.display='block'; kartuCard.style.display='block'; listCard.style.display='block'; umpanBalikCard.style.display='block'; absensiCard.style.display='block';
+  const rentangCard = document.getElementById('waliRentangCard');
+  if(!kelas){ form.style.display='none'; kartuCard.style.display='none'; listCard.style.display='none'; umpanBalikCard.style.display='none'; absensiCard.style.display='none'; rentangCard.style.display='none'; return; }
+  form.style.display='block'; kartuCard.style.display='block'; listCard.style.display='block'; umpanBalikCard.style.display='block'; absensiCard.style.display='block'; rentangCard.style.display='block';
 
   document.getElementById('ahKelasChip').textContent = kelas;
   if(!document.getElementById('ahTanggal').value) document.getElementById('ahTanggal').value = todayISO();
   renderAbsensiHarian(kelas);
+
+  if(!document.getElementById('waliRentangStart').value) document.getElementById('waliRentangStart').value = defaultRekapStart();
+  if(!document.getElementById('waliRentangEnd').value) document.getElementById('waliRentangEnd').value = todayISO();
+  document.getElementById('waliRentangWrap').innerHTML = '';
 
   resetKasusSiswaDropdown();
   syncPoinFromJenis();
@@ -1996,16 +2023,6 @@ async function renderWaliPanel(){
 }
 
 /* ---- Kartu "Absensi Harian" — ringkasan kehadiran kelas pada satu tanggal ---- */
-const AH_PENCATAT_KEY = 'bkKehadiran_ahPencatat';
-(function initAhPencatat(){
-  try{
-    const saved = localStorage.getItem(AH_PENCATAT_KEY);
-    if(saved) document.getElementById('ahPencatat').value = saved;
-  }catch(e){}
-})();
-document.getElementById('ahPencatat').addEventListener('input', (e)=>{
-  try{ localStorage.setItem(AH_PENCATAT_KEY, e.target.value); }catch(e){}
-});
 document.getElementById('ahTanggal').addEventListener('change', ()=>{
   const kelas = document.getElementById('waliKelas').value;
   if(kelas) renderAbsensiHarian(kelas);
@@ -2030,6 +2047,12 @@ async function renderAbsensiHarian(kelas){
   records.forEach(r=>{ if(counts[r.status] !== undefined) counts[r.status]++; });
   statsWrap.innerHTML = statuses.map(st=>`<div class="ah-stat ${st}"><div class="hd">${st}</div><div class="val">${counts[st]}</div></div>`).join('');
 
+  const petugasInfoEl = document.getElementById('ahPetugasInfo');
+  const petugasSet = [...new Set(records.map(r=>r.petugas).filter(Boolean))];
+  petugasInfoEl.innerHTML = petugasSet.length
+    ? `Diinput oleh: <b>${escapeHtml(petugasSet.join(', '))}</b>`
+    : (records.length ? 'Petugas piket belum tercatat untuk tanggal ini.' : '');
+
   if(records.length === 0){
     listWrap.innerHTML = `<div class="ah-empty">Belum ada data absensi untuk ${escapeHtml(kelas)} pada ${fmtTanggal(tanggal)}.</div>`;
     return;
@@ -2047,12 +2070,104 @@ async function renderAbsensiHarian(kelas){
     <div class="ah-item">
       <div style="display:flex; align-items:center; min-width:0;">
         <span class="ah-no">${i+1}.</span>
-        <span class="ah-name">${escapeHtml(r.nama)}</span>
+        <div style="min-width:0;">
+          <span class="ah-name">${escapeHtml(r.nama)}</span>
+          ${r.petugas ? `<div class="ah-petugas">Dicatat oleh: ${escapeHtml(r.petugas)}</div>` : ''}
+        </div>
       </div>
       <span class="ah-status ${r.status}">${escapeHtml(r.status)}</span>
     </div>
   `).join('');
 }
+
+/* ---- Kartu "Kehadiran per Rentang Tanggal" (Wali Kelas) — rekap + riwayat
+   harian lengkap dengan nama petugas piket yang menginput tiap tanggal ---- */
+async function renderWaliRentang(){
+  const kelas = document.getElementById('waliKelas').value;
+  if(!kelas) return;
+  const start = document.getElementById('waliRentangStart').value;
+  const end = document.getElementById('waliRentangEnd').value;
+  const wrap = document.getElementById('waliRentangWrap');
+  if(!start || !end){ wrap.innerHTML = '<div class="empty-state"><span class="ico">📅</span>Isi rentang tanggal terlebih dahulu.</div>'; return; }
+  if(new Date(start+'T00:00:00') > new Date(end+'T00:00:00')){ wrap.innerHTML = '<div class="empty-state"><span class="ico">⚠️</span>Rentang tanggal tidak valid.</div>'; return; }
+
+  wrap.innerHTML = '<div class="empty-state"><span class="ico">⏳</span>Memuat data...</div>';
+  let records;
+  try{ records = await loadKehadiranRange(kelas, start, end); }
+  catch(err){ wrap.innerHTML = `<div class="empty-state"><span class="ico">⚠️</span>Gagal memuat: ${escapeHtml(err.message)}</div>`; return; }
+
+  const counts = {Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0};
+  records.forEach(r=>{ if(counts[r.status] !== undefined) counts[r.status]++; });
+
+  const relevantStudents = studentsInKelas(kelas);
+  const perStudentMap = {};
+  relevantStudents.forEach(s=>{ perStudentMap[`${s.kelas}::${s.no}`] = {nama:s.nama, no:s.no, Hadir:0, Sakit:0, Izin:0, Alpa:0, Terlambat:0}; });
+  records.forEach(r=>{
+    const key = `${r.kelas}::${r.no}`;
+    if(perStudentMap[key] && counts[r.status] !== undefined){ perStudentMap[key][r.status] = (perStudentMap[key][r.status] || 0) + 1; }
+  });
+  const perStudentRows = Object.values(perStudentMap).sort((a,b)=> (a.no+'').localeCompare(b.no+'','id',{numeric:true})).map(item=>`
+    <div class="status-row stack" style="padding:9px 4px;">
+      <div class="who">
+        <div class="name">${escapeHtml(item.nama)}</div>
+        <div class="no">No. ${escapeHtml(item.no)}</div>
+      </div>
+      <div class="summary-strip" style="gap:6px;">
+        <div class="summary-chip Hadir"><div class="n">${item.Hadir}</div><div class="l">Hadir</div></div>
+        <div class="summary-chip Sakit"><div class="n">${item.Sakit}</div><div class="l">Sakit</div></div>
+        <div class="summary-chip Izin"><div class="n">${item.Izin}</div><div class="l">Izin</div></div>
+        <div class="summary-chip Alpa"><div class="n">${item.Alpa}</div><div class="l">Alpa</div></div>
+        <div class="summary-chip Terlambat"><div class="n">${item.Terlambat}</div><div class="l">Terlambat</div></div>
+      </div>
+    </div>
+  `).join('');
+
+  // Kelompokkan per tanggal: siswa tidak hadir pada tanggal itu + nama petugas
+  // piket yang menginput data pada tanggal tersebut.
+  const byTanggal = {};
+  records.forEach(r=>{ (byTanggal[r.tanggal] = byTanggal[r.tanggal] || []).push(r); });
+  const riwayatRows = Object.keys(byTanggal).sort((a,b)=> b.localeCompare(a)).map(tgl=>{
+    const dayRecords = byTanggal[tgl];
+    const tidakHadir = dayRecords.filter(r=> r.status !== 'Hadir').sort((a,b)=> (a.no+'').localeCompare(b.no+'','id',{numeric:true}));
+    const petugasSet = [...new Set(dayRecords.map(r=>r.petugas).filter(Boolean))];
+    const petugasLabel = petugasSet.length ? petugasSet.join(', ') : 'belum tercatat';
+    const items = tidakHadir.length ? tidakHadir.map(r=>`
+      <div class="ah-item">
+        <span class="ah-name">${escapeHtml(r.nama)}</span>
+        <span class="ah-status ${r.status}">${escapeHtml(r.status)}</span>
+      </div>
+    `).join('') : '<div class="ah-empty">Semua siswa hadir 🎉</div>';
+    return `
+      <div class="status-row stack" style="padding:10px 4px; border-bottom:1px solid var(--rule);">
+        <div class="who" style="width:100%;">
+          <div class="name">${fmtTanggal(tgl)}</div>
+          <div class="no">Petugas piket: ${escapeHtml(petugasLabel)}</div>
+        </div>
+        ${items}
+      </div>
+    `;
+  }).join('');
+
+  wrap.innerHTML = `
+    <p class="muted" style="margin:0 0 10px;">Periode ${fmtTanggal(start)} &ndash; ${fmtTanggal(end)} · Total entri ${records.length}</p>
+    <div class="report-grid">
+      <div class="summary-chip Hadir"><div class="n">${counts.Hadir}</div><div class="l">Hadir</div></div>
+      <div class="summary-chip Sakit"><div class="n">${counts.Sakit}</div><div class="l">Sakit</div></div>
+      <div class="summary-chip Izin"><div class="n">${counts.Izin}</div><div class="l">Izin</div></div>
+      <div class="summary-chip Alpa"><div class="n">${counts.Alpa}</div><div class="l">Alpa</div></div>
+      <div class="summary-chip Terlambat"><div class="n">${counts.Terlambat}</div><div class="l">Terlambat</div></div>
+    </div>
+    <div style="margin-top:12px;">
+      <div class="muted" style="margin-bottom:6px;">Rekap per siswa</div>
+      ${perStudentRows}
+    </div>
+    <div style="margin-top:16px;">
+      <div class="muted" style="margin-bottom:6px;">Riwayat harian &amp; petugas piket</div>
+      ${riwayatRows}
+    </div>
+  `;
+}
+document.getElementById('btnWaliRentangTampilkan').addEventListener('click', renderWaliRentang);
 
 document.getElementById('btnSimpanKasus').addEventListener('click', async ()=>{
   const kelas = document.getElementById('waliKelas').value;
